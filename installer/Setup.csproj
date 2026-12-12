@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The installer and the uninstaller are the same small program. It targets .NET Framework 4.7.2,
+    which is part of every supported Windows 10 / 11, so it needs no runtime of its own.
+
+      dotnet build                               -> Uninstall.exe   (goes into the app folder)
+      dotnet build -p:PayloadZip=<app zip>       -> Easel-Setup.exe (carries the app inside it)
+
+    build.ps1 in the repository root runs both steps.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>EaselSetup</RootNamespace>
+    <AssemblyName Condition="'$(PayloadZip)' == ''">Uninstall</AssemblyName>
+    <AssemblyName Condition="'$(PayloadZip)' != ''">Easel-Setup</AssemblyName>
+    <Version Condition="'$(Version)' == ''">2.0.0</Version>
+    <Product>Easel</Product>
+    <AssemblyTitle Condition="'$(PayloadZip)' == ''">Easel Uninstaller</AssemblyTitle>
+    <AssemblyTitle Condition="'$(PayloadZip)' != ''">Easel Setup</AssemblyTitle>
+    <Description>Installs the Easel image editor for the current user.</Description>
+    <ApplicationIcon>..\src\Easel\Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>setup.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>none</DebugType>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\src\Easel\Assets\logo.png" LogicalName="logo.png" />
+    <EmbeddedResource Include="$(PayloadZip)" LogicalName="payload.zip" Condition="'$(PayloadZip)' != ''" />
+  </ItemGroup>
+
+</Project>
