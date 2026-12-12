@@ -437,6 +437,22 @@ internal static unsafe class Program
                 }
                 Check(same, "project layers survive a save / load cycle");
                 Check(back.ProjectPath == path && !back.Modified, "loaded project remembers its path");
+
+                var wide = Doc.Create(Limits.MaxDim, 1, "Wide", Rgb.Black);
+                var layer = wide.ActiveLayer!;
+                layer.X = 1;
+                layer.CoverRect(0, 0, wide.Width, wide.Height);
+                ProjectFile.Save(wide, path);
+                Check(Same(ProjectFile.Load(path).ActiveLayer!.Canvas, layer.Canvas), "project retains pixels beyond the canvas dimension limit");
+                threw = false;
+                try { ImageIO.Decode(ImageIO.EncodePng(layer.Canvas)); } catch (InvalidDataException) { threw = true; }
+                Check(threw, "ordinary imports retain the document size limit");
+
+                var saved = File.ReadAllBytes(path);
+                layer.Canvas = new Surface(2 * Limits.MaxDim + 1, 1);
+                threw = false;
+                try { ProjectFile.Save(wide, path); } catch (InvalidDataException) { threw = true; }
+                Check(threw && saved.SequenceEqual(File.ReadAllBytes(path)), "unsupported layers cannot overwrite a valid project");
             }
             finally { File.Delete(path); }
 
@@ -451,6 +467,45 @@ internal static unsafe class Program
                 try { ProjectFile.Parse(System.Text.Encoding.UTF8.GetBytes(bad), "x"); } catch (InvalidDataException) { threw = true; }
                 Check(threw, $"rejects invalid project: {bad[..Math.Min(40, bad.Length)]}");
             }
+        });
+
+        Section("clipboard and preview", () =>
+        {
+            var doc = Doc.Create(4, 4, "Copy merged", Rgb.Black);
+            doc.InsertLayer(new Layer { Canvas = new Surface(4, 4) });
+            doc.Commit("Add");
+            Check(Easel.MainWindow.TryCopyPixels(doc, doc.ActiveLayer!, true, out var clip, out var region)
+                && region == doc.Bounds, "copy merged includes the whole composite");
+            doc.ActiveLayer!.Mutable().Fill(0xFFFFFFFF);
+            doc.Commit("Paint");
+            Check(doc.Composite().GetPixel(0, 0) == 0xFFFFFFFF && clip.GetPixel(0, 0) == 0xFF000000,
+                "repainting does not change previously copied pixels");
+
+            var small = new Doc(2, 2);
+            var original = Noise(4, 4, 88, opaque: true);
+            var moved = new Layer { Canvas = original, X = -1, Y = -1 };
+            small.InsertLayer(moved);
+            small.Commit("Open", initial: true);
+            Check(Easel.MainWindow.TryCopyPixels(small, moved, false, out var copied, out _)
+                && Same(copied, original.Crop(1, 1, 2, 2)), "copy clips an offset layer to the canvas");
+            Easel.MainWindow.ClearPixels(small, moved, "Cut", canvasOnly: true);
+            var expected = original.Clone();
+            expected.Clear(new RectI(1, 1, 2, 2));
+            Check(Same(moved.Canvas, expected), "cut preserves all four off-canvas borders");
+            small.Undo();
+            Check(Same(small.ActiveLayer!.Canvas, original) && original.GetPixel(1, 1) != 0, "undo restores the uncut layer");
+
+            var preview = new Easel.MainWindow.FilterPreview();
+            var a = new FilterValues { ["radius"] = 1 };
+            var b = new FilterValues { ["radius"] = 2 };
+            preview.SetResult(original, 0, 0, a.Signature());
+            preview.Cts = new CancellationTokenSource();
+            var running = preview.Cts.Token;
+            Check(!preview.Queue(a) && running.IsCancellationRequested, "returning to a cached preview cancels the running filter");
+            Check(preview.Queue(b) && !preview.Queue(a) && preview.Pending == null, "cache hit drops queued slider values");
+            preview.Dispose();
+            Check(preview.Queue(b), "a neutral reset permits a new preview");
+            preview.Dispose();
         });
 
         Section("text", () =>

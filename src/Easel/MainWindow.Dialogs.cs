@@ -623,7 +623,7 @@ public partial class MainWindow
             Toast($"Saved {Path.GetFileName(path)}");
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OutOfMemoryException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or OutOfMemoryException)
         {
             Toast($"Could not save: {ex.Message}");
             return false;

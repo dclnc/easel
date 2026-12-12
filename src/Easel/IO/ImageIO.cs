@@ -65,12 +65,12 @@ public static unsafe class ImageIO
     }
 
     /// <summary>Zero-copy span decode used by ProjectFile.Parse (avoids SKData.CreateCopy and nested parallelism).</summary>
-    internal static Surface DecodeSpan(ReadOnlySpan<byte> bytes, bool allowSvg = false, bool parallel = true)
+    internal static Surface DecodeSpan(ReadOnlySpan<byte> bytes, bool allowSvg = false, bool parallel = true, bool projectLayer = false)
     {
         if (bytes.Length == 0) throw new InvalidDataException("the file is empty");
         if (allowSvg && LooksLikeSvg(bytes, null)) return DecodeSvg(bytes.ToArray());
 
-        var s = DecodeSkiaSpan(bytes, parallel);
+        var s = DecodeSkiaSpan(bytes, parallel, projectLayer);
         if (s != null) return s;
         return DecodeWic(bytes.ToArray()) ?? throw new InvalidDataException("could not decode image");
     }
@@ -81,21 +81,22 @@ public static unsafe class ImageIO
         if (Limits.TooBig(w, h)) throw new InvalidDataException($"image is too large ({w} × {h}); the limit is {Limits.Text}");
     }
 
-    private static Surface? DecodeSkiaSpan(ReadOnlySpan<byte> bytes, bool parallel)
+    private static Surface? DecodeSkiaSpan(ReadOnlySpan<byte> bytes, bool parallel, bool projectLayer = false)
     {
         fixed (byte* p = bytes)
         {
             using var data = SKData.Create((IntPtr)p, bytes.Length);
-            return DecodeSkiaData(data, parallel);
+            return DecodeSkiaData(data, parallel, projectLayer);
         }
     }
 
-    private static Surface? DecodeSkiaData(SKData data, bool parallel)
+    private static Surface? DecodeSkiaData(SKData data, bool parallel, bool projectLayer = false)
     {
         using var codec = SKCodec.Create(data);
         if (codec == null) return null;
         var info = codec.Info;
-        CheckSize(info.Width, info.Height);
+        if (projectLayer) ProjectFile.CheckLayerSize(info.Width, info.Height);
+        else CheckSize(info.Width, info.Height);
         var s = new Surface(info.Width, info.Height, clear: false);
         var res = codec.GetPixels(s.Info, (IntPtr)s.Ptr);
         GC.KeepAlive(s);

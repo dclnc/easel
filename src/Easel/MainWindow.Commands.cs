@@ -106,7 +106,7 @@ public partial class MainWindow
 
         DocCmd("undo", (d, _) => { CancelTool(); d.Undo(); });
         DocCmd("redo", (d, _) => { CancelTool(); d.Redo(); });
-        DocCmd("cut", (_, _) => { if (Copy(false)) ClearPixels("Cut"); });
+        DocCmd("cut", (_, _) => { if (Copy(false)) ClearPixels("Cut", canvasOnly: true); });
         DocCmd("copy", (_, _) => Copy(false));
         DocCmd("copyMerged", (_, _) => Copy(true));
         Cmd("paste", Paste);

@@ -69,29 +69,22 @@ public partial class MainWindow
         return bmp;
     }
 
-    private bool Copy(bool merged)
+    internal static bool TryCopyPixels(Core.Doc d, Layer l, bool merged, out Surface cut, out RectI region)
     {
-        var d = Doc;
-        var l = d?.ActiveLayer;
-        if (d == null || l == null) return false;
-
-        Surface cut;
-        RectI region;
+        cut = null!;
+        region = RectI.Empty;
         if (d.Selection == null)
         {
             // Check ContentBounds BEFORE cropping so we never allocate & crop twice!
-            Surface src = merged ? d.Composite() : l.Canvas;
+            // Paste may retain this surface in another document's history indefinitely.
+            Surface src = merged ? d.DetachComposite() : l.Canvas;
             int ox = merged ? 0 : l.X, oy = merged ? 0 : l.Y;
             var clipped = new RectI(ox, oy, src.Width, src.Height).Intersect(d.Bounds);
-            if (clipped.IsEmpty) { Toast("Nothing to copy — the layer is empty."); return false; }
+            if (clipped.IsEmpty) return false;
             Surface bounded = clipped == new RectI(ox, oy, src.Width, src.Height)
                 ? src
                 : src.Crop(clipped.X - ox, clipped.Y - oy, clipped.W, clipped.H);
-            if (bounded.ContentBounds() is not { } cb)
-            {
-                Toast("Nothing to copy — the layer is empty.");
-                return false;
-            }
+            if (bounded.ContentBounds() is not { } cb) return false;
             cut = cb == bounded.Bounds ? bounded : bounded.Crop(cb.X, cb.Y, cb.W, cb.H);
             region = new RectI(clipped.X + cb.X, clipped.Y + cb.Y, cb.W, cb.H);
         }
@@ -99,16 +92,26 @@ public partial class MainWindow
         {
             region = d.SelInfo!.CoverBounds.Intersect(d.Bounds);
             if (!merged) region = region.Intersect(l.Rect);
-            if (region.IsEmpty) { Toast("Nothing to copy — the selected area is empty."); return false; }
+            if (region.IsEmpty) return false;
             cut = merged
                 ? d.Composite().Crop(region.X, region.Y, region.W, region.H)
                 : l.Canvas.Crop(region.X - l.X, region.Y - l.Y, region.W, region.H);
             cut.MaskIn(d.Selection, -region.X, -region.Y);
-            if (!cut.HasVisiblePixel())
-            {
-                Toast("Nothing to copy — the selected area is empty.");
-                return false;
-            }
+            if (!cut.HasVisiblePixel()) return false;
+        }
+        return true;
+    }
+
+    private bool Copy(bool merged)
+    {
+        var d = Doc;
+        var l = d?.ActiveLayer;
+        if (d == null || l == null) return false;
+
+        if (!TryCopyPixels(d, l, merged, out var cut, out var region))
+        {
+            Toast(d.Selection == null ? "Nothing to copy — the layer is empty." : "Nothing to copy — the selected area is empty.");
+            return false;
         }
 
         var old = Mouse.OverrideCursor;
@@ -200,9 +203,14 @@ public partial class MainWindow
         return true;
     }
 
-    private void ClearPixels(string label)
+    private void ClearPixels(string label, bool canvasOnly = false)
     {
         if (!EditableLayer(out var d, out var l)) return;
+        ClearPixels(d, l, label, canvasOnly);
+    }
+
+    internal static void ClearPixels(Core.Doc d, Layer l, string label, bool canvasOnly)
+    {
         RectI dirty;
         if (d.Selection != null)
         {
@@ -222,6 +230,14 @@ public partial class MainWindow
                 if (l.IsText) l.Rasterize();
                 l.Mutable().MaskOut(d.Selection, -l.X, -l.Y);
             }
+        }
+        else if (canvasOnly && !d.Bounds.Contains(l.Rect))
+        {
+            // Copy clips to the canvas. Keep any pixels it could not put on the clipboard.
+            dirty = d.Bounds.Intersect(l.Rect);
+            if (dirty.IsEmpty) return;
+            l.Rasterize();
+            l.Mutable().Clear(dirty.Offset(-l.X, -l.Y));
         }
         else
         {
@@ -258,7 +274,7 @@ public partial class MainWindow
 
     /* ---------- filters ---------- */
 
-    private sealed class FilterPreview
+    internal sealed class FilterPreview
     {
         public Surface? Result;
         public SKImage? ResultImage;
@@ -268,6 +284,21 @@ public partial class MainWindow
         public CancellationTokenSource? Cts;
         public bool Running, Closed;
         public readonly object Gate = new();
+
+        public void CancelPending()
+        {
+            Cts?.Cancel();
+            Pending = null;
+        }
+
+        public bool Queue(FilterValues values)
+        {
+            // Even a cache hit supersedes any running or queued slider value.
+            CancelPending();
+            if (Result != null && Signature == values.Signature()) return false;
+            Pending = values.Copy();
+            return true;
+        }
 
         public void SetResult(Surface surf, int rx, int ry, string sig)
         {
@@ -290,8 +321,9 @@ public partial class MainWindow
 
         public void Dispose()
         {
-            Cts?.Cancel();
+            CancelPending();
             Cts?.Dispose();
+            Cts = null;
             SKImage? oldImg;
             Surface? oldSurf;
             lock (Gate)
@@ -549,14 +581,12 @@ public partial class MainWindow
             if (!previewOn) return;
             if (IsNeutralFilter(def, values))
             {
-                st.Cts?.Cancel();
-                st.Pending = null;
-                if (st.Result != null) { st.Dispose(); Show(); }
+                bool hadResult = st.Result != null;
+                st.Dispose();
+                if (hadResult) Show();
                 return;
             }
-            if (st.Result != null && st.Signature == values.Signature()) { Show(); return; }
-            st.Cts?.Cancel();
-            st.Pending = values.Copy();
+            if (!st.Queue(values)) { Show(); return; }
             if (!st.Running) Pump();
         }
 
@@ -578,7 +608,8 @@ public partial class MainWindow
         var previewBox = UiKit.Check("Preview", true, on =>
         {
             previewOn = on;
-            if (on) Schedule(); else Show();
+            if (on) Schedule();
+            else { st.CancelPending(); Show(); }
         });
         previewBox.Margin = new Thickness(0, 10, 0, 0);
         dlg.Add(previewBox);

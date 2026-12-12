@@ -56,9 +56,19 @@ public static class ProjectFile
         public void Dispose() => SkData?.Dispose();
     }
 
+    // A translated layer can span both its original extent and the whole canvas.
+    // Keep the same pixel budget as ordinary imports, even for wide or tall layers.
+    internal static void CheckLayerSize(int width, int height)
+    {
+        const int maxSide = 2 * Limits.MaxDim;
+        if (width < 1 || height < 1 || width > maxSide || height > maxSide || (long)width * height > Limits.MaxArea)
+            throw new InvalidDataException($"Layer size {width} × {height} exceeds project limits. Crop to {maxSide} px per side and {Limits.MaxArea / 1_000_000} megapixels or less.");
+    }
+
     public static void Save(Doc doc, string path)
     {
         var layers = doc.Layers.ToArray();
+        foreach (var layer in layers) CheckLayerSize(layer.Width, layer.Height);
         int n = layers.Length;
         bool multi = n > 1;
         using var gate = new SemaphoreSlim(Math.Max(1, Environment.ProcessorCount));
@@ -293,7 +303,7 @@ public static class ProjectFile
             rented = ArrayPool<byte>.Shared.Rent(maxLen);
             var status = Base64.DecodeFromUtf8(payload, rented, out _, out int written);
             if (status != OperationStatus.Done) throw new InvalidDataException("Invalid layer data");
-            info.Canvas = ImageIO.DecodeSpan(rented.AsSpan(0, written), allowSvg: false, parallel: parallelInternal);
+            info.Canvas = ImageIO.DecodeSpan(rented.AsSpan(0, written), parallel: parallelInternal, projectLayer: true);
         }
         catch (Exception ex) { Interlocked.CompareExchange(ref failure, ex, null); }
         finally { if (rented != null) ArrayPool<byte>.Shared.Return(rented); }
