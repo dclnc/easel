@@ -100,6 +100,12 @@ public static class UiKit
 /// <summary>A labelled slider with a number box: drag anywhere on the track, type a value, or use the wheel.</summary>
 public sealed class RangeRow : Grid
 {
+    internal void SetCompactWidth(double track)
+    {
+        ColumnDefinitions[1].Width = new GridLength(track);
+        Margin = new Thickness(0, 0, track < 64 ? 6 : 14, 0);
+    }
+
     private readonly Slider _slider;
     private readonly TextBox _box;
     private readonly double _min, _max, _step;

@@ -45,6 +45,11 @@ public static class Icons
         ["folder"] = ["P:M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"],
         ["image"] = ["R:3,3,18,18,2", "C:9,9,2", "P:M21 15l-5-5L5 21"],
         ["reset"] = ["R:3,3,11,11,1", "R:10,10,11,11,1"],
+        ["undo"] = ["P:M9 5 3 11 9 17 M3 11 H14 Q21 11 21 19"],
+        ["redo"] = ["P:M15 5 21 11 15 17 M21 11 H10 Q3 11 3 19"],
+        ["minus"] = ["P:M5 12 H19"],
+        ["plus"] = ["P:M5 12 H19 M12 5 V19"],
+        ["fit"] = ["P:M3 9 V4 H9 M15 4 H21 V9 M21 15 V20 H15 M9 20 H3 V15", "R:7,8,10,8,1"],
     };
 
     private static readonly Dictionary<string, IconPart[]> Cache = [];

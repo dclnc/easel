@@ -179,6 +179,29 @@ public partial class MainWindow
         c.Ok(!d.Modified, "a fresh document is not marked modified");
         Capture(c, this, "sample");
 
+        int panelViewWidth = View.PixelWidth;
+        int panelViewHeight = View.PixelHeight;
+        var origin = (d.View.X, d.View.Y);
+        double zoom = d.View.Zoom;
+        ShowPanels.IsChecked = false;
+        await Idle(100);
+        c.Ok(!LayersList.IsVisible && !HistoryList.IsVisible && View.PixelWidth > panelViewWidth,
+            "hiding the panels expands the viewport");
+        CanvasOnly.IsChecked = true;
+        await Idle();
+        c.Ok(!ToolTray.IsVisible && !ContextBar.IsVisible && View.PixelHeight > panelViewHeight,
+            "canvas-only mode frees both tool rows");
+        CanvasOnly.IsChecked = false;
+        await Idle();
+        c.Ok(ToolTray.IsVisible && ContextBar.IsVisible && !LayersList.IsVisible,
+            "leaving canvas-only mode respects the hidden dock");
+        ShowPanels.IsChecked = true;
+        await Idle(100);
+        c.Ok(LayersList.IsVisible && HistoryList.IsVisible && View.PixelWidth == panelViewWidth &&
+            d.View.Zoom == zoom && (d.View.X, d.View.Y) == origin && !d.Modified,
+            "restoring the panels preserves pan, zoom and document state");
+        c.Ok(ToolOrder.All(_toolButtons.ContainsKey), "every tool has a tray button");
+
         /* ----- brush ----- */
         Fg = new Rgb(230, 30, 40);
         UpdateColors();
@@ -377,6 +400,8 @@ public partial class MainWindow
         /* ----- dialogs ----- */
         WithDialog(c, "new", () => Run("newDocument"));
         c.Ok(Docs.Count == 2 && Doc!.Width == 1280 && Doc.Height == 720, "New dialog creates a 1280x720 document");
+        await Idle();
+        Capture(c, this, "documents");
         Run("closeDocument");
         c.Ok(Docs.Count == 1 && Doc == d, "closing an untouched document needs no confirmation");
         WithDialog(c, "image-size", () => Run("imageSize"), dlg =>
@@ -504,6 +529,27 @@ public partial class MainWindow
         await Idle(300);
         Capture(c, this, "final");
         Run("deselect");
+
+        CanvasOnly.IsChecked = true;
+        await Idle();
+        Run("fitScreen");
+        await Idle();
+        Capture(c, this, "canvas-only");
+        CanvasOnly.IsChecked = false;
+        var normalSize = (Width, Height);
+        Width = MinWidth;
+        Height = MinHeight;
+        await Idle();
+        Run("fitScreen");
+        await Idle();
+        c.Ok(_toolButtons.Values.All(b => b.IsVisible && b.ActualWidth >= 28 &&
+            b.TranslatePoint(new Point(b.ActualWidth, 0), ToolTray).X <= ToolTray.ActualWidth) &&
+            ToolTray.ActualWidth <= ViewportHost.ActualWidth, "all tool buttons fit the minimum window");
+        c.Ok(OptionScroll.ScrollableWidth == 0, "brush controls fit without scrolling at minimum width");
+        Capture(c, this, "compact");
+        (Width, Height) = normalSize;
+        await Idle();
+        Run("fitScreen");
 
         /* ----- performance on a large document ----- */
         var big = Core.Doc.Create(6000, 4000, "Large", Rgb.White);

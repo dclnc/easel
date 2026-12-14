@@ -18,7 +18,7 @@ public partial class MainWindow
     private const string LayerDragFormat = "EaselLayerId";
 
     private static readonly FontFamily GeorgiaFont = new("Georgia");
-    private static readonly SolidColorBrush RowActiveBrush = CreateFrozenBrush(Color.FromRgb(0x2d, 0x4a, 0x6e));
+    private static readonly Brush RowActiveBrush = UiKit.Brush("EditorSelection");
     private static readonly SolidColorBrush RowHoverBrush = CreateFrozenBrush(Color.FromArgb(0x18, 0xff, 0xff, 0xff));
     private static readonly BitmapSource EmptyThumbBmp = CreateEmptyThumb();
 
@@ -73,6 +73,7 @@ public partial class MainWindow
 
     private sealed class HistoryRowSlot
     {
+        public required Border Marker;
         public required Border Root;
         public required TextBlock Label;
         public Core.Doc? Doc;
@@ -134,7 +135,8 @@ public partial class MainWindow
             var b = UiKit.IconButton(icon, tip + shortcut, () => Run(cmd));
             b.Margin = new Thickness(0, 0, 2, 0);
             b.Focusable = false;
-            LayerButtons.Children.Add(b);
+            if (cmd == "newLayer") LayerHeader.Children.Add(b);
+            else LayerButtons.Children.Add(b);
         }
     }
 
@@ -180,7 +182,7 @@ public partial class MainWindow
 
         var row = new Border
         {
-            Child = grid, Padding = new Thickness(4, 4, 6, 4),
+            Child = grid, Padding = new Thickness(4, 7, 6, 7), CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 1, 0, 1),
             BorderBrush = UiKit.Brush("BorderDark"), BorderThickness = new Thickness(0, 0, 0, 1), AllowDrop = true,
         };
 
@@ -222,7 +224,7 @@ public partial class MainWindow
         };
         row.DragOver += (_, e) => OnLayerDrag(row, e, drop: false);
         row.Drop += (_, e) => OnLayerDrag(row, e, drop: true);
-        row.DragLeave += (_, _) => row.BorderThickness = new Thickness(0, 0, 0, 1);
+        row.DragLeave += (_, _) => ClearDropIndicator(row);
         return slot;
     }
 
@@ -246,6 +248,7 @@ public partial class MainWindow
         _syncingPanel = false;
 
         int n = d.Layers.Count;
+        if (_layerSlots.Count != n) LayerCount.Text = n.ToString();
         while (_layerSlots.Count < n)
         {
             var slot = CreateLayerRowSlot();
@@ -280,7 +283,7 @@ public partial class MainWindow
             slot.Root.Tag = l;
             slot.IsActive = active;
             slot.Root.Background = active ? RowActiveBrush : (slot.Root.IsMouseOver ? RowHoverBrush : Brushes.Transparent);
-            slot.Root.BorderBrush = borderDark;
+            slot.Root.BorderBrush = Brushes.Transparent;
             slot.Root.BorderThickness = new Thickness(0, 0, 0, 1);
 
             if (slot.WasVisible != l.Visible)
@@ -330,7 +333,13 @@ public partial class MainWindow
         _layerPress = null;
         if (Doc?.ActiveLayer is not { } l) return;
         DragDrop.DoDragDrop(LayersList, new DataObject(LayerDragFormat, l.Id), DragDropEffects.Move);
-        foreach (var child in LayersList.Children) if (child is Border b) b.BorderThickness = new Thickness(0, 0, 0, 1);
+        foreach (var slot in _layerSlots) ClearDropIndicator(slot.Root);
+    }
+
+    private static void ClearDropIndicator(Border row)
+    {
+        row.BorderBrush = Brushes.Transparent;
+        row.BorderThickness = new Thickness(0, 0, 0, 1);
     }
 
     protected override void OnPreviewMouseUp(MouseButtonEventArgs e)
@@ -472,8 +481,17 @@ public partial class MainWindow
     private HistoryRowSlot CreateHistoryRowSlot()
     {
         var label = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-        var row = new Border { Padding = new Thickness(12, 5, 10, 5), Child = label };
-        var slot = new HistoryRowSlot { Root = row, Label = label };
+        var marker = new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5),
+            BorderBrush = UiKit.Brush("Muted"), BorderThickness = new Thickness(1), Background = UiKit.Brush("Bg1") };
+        var track = new Grid { Width = 30, Margin = new Thickness(0, 0, 6, 0) };
+        track.Children.Add(new Border { Width = 1, Background = UiKit.Brush("Line") });
+        track.Children.Add(marker);
+        var content = new DockPanel();
+        content.Children.Add(track);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        content.Children.Add(label);
+        var row = new Border { Height = 32, Child = content, CornerRadius = new CornerRadius(6) };
+        var slot = new HistoryRowSlot { Root = row, Label = label, Marker = marker };
         row.MouseEnter += (_, _) => { if (!slot.IsCurrent) row.Background = RowHoverBrush; };
         row.MouseLeave += (_, _) => { if (!slot.IsCurrent) row.Background = Brushes.Transparent; };
         row.MouseLeftButtonDown += (_, _) =>
@@ -521,6 +539,8 @@ public partial class MainWindow
             slot.Doc = d;
             slot.Index = i;
             slot.IsCurrent = isCurrent;
+            slot.Marker.Background = isCurrent ? UiKit.Brush("EditorHighlight") : UiKit.Brush("Bg1");
+            slot.Marker.BorderBrush = isCurrent ? UiKit.Brush("EditorHighlight") : UiKit.Brush("Muted");
             string lbl = d.History[i].Label;
             if (slot.Label.Text != lbl) slot.Label.Text = lbl;
             slot.Label.Opacity = future ? 0.45 : 1;
@@ -533,6 +553,8 @@ public partial class MainWindow
         _lastHistoryDocId = d.Id;
         _lastHistoryIndex = d.HistoryIndex;
         _lastHistoryCount = n;
+        HistoryActions.Children[0].IsEnabled = d.CanUndo;
+        HistoryActions.Children[1].IsEnabled = d.CanRedo;
         if (changed && current != null)
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => current.BringIntoView());
     }

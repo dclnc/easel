@@ -15,6 +15,9 @@
     <SolidColorBrush x:Key="Muted" Color="#8e9198" po:Freeze="True"/>
     <SolidColorBrush x:Key="Accent" Color="#2f8ae0" po:Freeze="True"/>
     <SolidColorBrush x:Key="Accent2" Color="#4b9ff0" po:Freeze="True"/>
+    <SolidColorBrush x:Key="EditorSelection" Color="#263E56" po:Freeze="True"/>
+    <SolidColorBrush x:Key="EditorHighlight" Color="#89C6FF" po:Freeze="True"/>
+    <SolidColorBrush x:Key="StudioMuted" Color="#B0B5BF" po:Freeze="True"/>
     <SolidColorBrush x:Key="Danger" Color="#ff8a80" po:Freeze="True"/>
     <SolidColorBrush x:Key="SwatchBorder" Color="#101114" po:Freeze="True"/>
     <SolidColorBrush x:Key="DropFill" Color="#332f8ae0" po:Freeze="True"/>
@@ -93,15 +96,25 @@
     <Style x:Key="ToolBtn" TargetType="ToggleButton" BasedOn="{StaticResource Btn}">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="7"/>
+        <Setter Property="Padding" Value="5"/>
         <Setter Property="Width" Value="34"/>
-        <Setter Property="Height" Value="34"/>
+        <Setter Property="Height" Value="30"/>
         <Setter Property="Margin" Value="0,1"/>
         <Setter Property="Focusable" Value="False"/>
         <Style.Triggers>
             <Trigger Property="IsChecked" Value="True">
-                <Setter Property="Background" Value="{StaticResource Accent}"/>
-                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="Background" Value="{StaticResource EditorSelection}"/>
+                <Setter Property="Foreground" Value="{StaticResource EditorHighlight}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="StudioTool" TargetType="ToggleButton" BasedOn="{StaticResource ToolBtn}">
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="3"/>
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{StaticResource EditorHighlight}"/>
+                <Setter Property="Foreground" Value="{StaticResource Bg0}"/>
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -338,6 +351,7 @@
                             </ToggleButton.Template>
                         </ToggleButton>
                         <ContentPresenter IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                           Margin="8,3,24,3" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Placement="Bottom" Focusable="False" PopupAnimation="None" VerticalOffset="2">
                             <Border Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderDark}" BorderThickness="1" CornerRadius="5" Padding="0,3"
@@ -446,8 +460,8 @@
     </Style>
 
     <Style x:Key="PanelHeader" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        <Setter Property="FontSize" Value="12"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Margin" Value="10,7,10,6"/>
     </Style>

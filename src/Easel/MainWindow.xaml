@@ -6,121 +6,199 @@
         Background="{StaticResource Bg1}" Foreground="{StaticResource Text}"
         FontFamily="Segoe UI" FontSize="12.5" UseLayoutRounding="True" AllowDrop="True"
         TextOptions.TextFormattingMode="Display" WindowStartupLocation="CenterScreen">
-    <Grid>
+    <Window.Resources>
+        <Style x:Key="DockTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Window.Resources>
+    <Grid Background="{StaticResource Bg0}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="30"/>
-            <RowDefinition Height="40"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="24"/>
+            <RowDefinition Height="42"/>
+            <RowDefinition/>
         </Grid.RowDefinitions>
+        <DockPanel Background="{StaticResource Bg1}">
+            <Image Source="/Assets/logo.png" Width="22" Height="22" Margin="12,0,2,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <Menu x:Name="MenuBar" VerticalAlignment="Center" KeyboardNavigation.TabNavigation="None"/>
+            <StackPanel x:Name="FileActions" DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,6,10,6">
+                <ToggleButton x:Name="ShowPanels" IsChecked="True" Style="{StaticResource ToolBtn}"
+                              Margin="4,0,0,0" Padding="4" AutomationProperties.Name="Layers and History"
+                              ToolTip="Show or hide Layers and History">
+                    <Path Stroke="{Binding Foreground, ElementName=ShowPanels}" StrokeThickness="1.4"
+                          StrokeLineJoin="Round" Data="M1,1 H17 V14 H1 Z M11,1 V14"/>
+                </ToggleButton>
+                <ToggleButton x:Name="CanvasOnly" Style="{StaticResource ToolBtn}" Padding="4" Margin="4,0,0,0"
+                              ToolTip="Canvas only · hide or restore the tools and dock" AutomationProperties.Name="Canvas only">
+                    <Path Stroke="{Binding Foreground, ElementName=CanvasOnly}" StrokeThickness="1.5"
+                          Data="M1,6 V1 H6 M12,1 H17 V6 M17,10 V15 H12 M6,15 H1 V10"/>
+                </ToggleButton>
+            </StackPanel>
+            <ScrollViewer x:Name="TabStrip" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                          Margin="12,5" Focusable="False">
+                <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
+            </ScrollViewer>
+        </DockPanel>
 
-        <Menu x:Name="MenuBar" Grid.Row="0" KeyboardNavigation.TabNavigation="None"/>
-
-        <Border Grid.Row="1" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,1,0,1">
-            <StackPanel x:Name="OptionsBar" Orientation="Horizontal" Margin="10,0" VerticalAlignment="Center"/>
-        </Border>
-
-        <Grid Grid.Row="2">
+        <Grid x:Name="Workspace" Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="46"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="270"/>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="30"/>
+            </Grid.RowDefinitions>
 
-            <!-- Toolbar -->
-            <Border Grid.Column="0" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,0,1,0">
-                <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False">
-                    <StackPanel>
-                        <StackPanel x:Name="ToolBar" HorizontalAlignment="Center" Margin="0,5,0,8"/>
-                        <Border Height="1" Background="{StaticResource Line}" Margin="7,0"/>
-                        <Grid Width="34" Height="34" Margin="0,10,0,4" HorizontalAlignment="Center">
+            <Border x:Name="ContextBar" Background="#25272B" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,1" Padding="14,6">
+                <DockPanel>
+                    <StackPanel x:Name="ActiveTool" Orientation="Horizontal" VerticalAlignment="Center"/>
+                    <Border Width="1" Background="{StaticResource Line}" Margin="16,4"/>
+                    <ScrollViewer x:Name="OptionScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel x:Name="OptionsBar" Orientation="Horizontal" VerticalAlignment="Center" MinHeight="32"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+            <Grid x:Name="ViewportHost" Grid.Row="1" ClipToBounds="True">
+                <ui:CanvasView x:Name="View"/>
+            </Grid>
+
+            <!-- Leave the entire bitmap unobstructed, including at high zoom. -->
+            <Border x:Name="ToolTray" Grid.Row="2" HorizontalAlignment="Center" Background="{StaticResource Bg1}" BorderBrush="#474A51"
+                    BorderThickness="1" CornerRadius="12" Padding="6,5" Margin="4,0,4,4">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Margin="8,0,4,0" VerticalAlignment="Center">
+                        <Grid Width="34" Height="34" Margin="0,0,0,0" HorizontalAlignment="Center">
                             <Border x:Name="BgSwatch" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Bottom" BorderBrush="{StaticResource SwatchBorder}" BorderThickness="1" CornerRadius="2" Cursor="Hand" Background="White"/>
                             <Border Width="24" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" BorderBrush="{StaticResource Text}" BorderThickness="1" CornerRadius="3">
                                 <Border x:Name="FgSwatch" BorderBrush="{StaticResource SwatchBorder}" BorderThickness="1" CornerRadius="2" Cursor="Hand" Background="Black"/>
                             </Border>
                         </Grid>
-                        <StackPanel x:Name="ColorButtons" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                        <StackPanel x:Name="ColorButtons" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,0"/>
                     </StackPanel>
-                </ScrollViewer>
+                    <StackPanel x:Name="ToolBar" Orientation="Horizontal"/>
+                </DockPanel>
             </Border>
 
-            <!-- Documents -->
-            <Grid Grid.Column="1">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="29"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-                <Border x:Name="TabStrip" Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,0,0,1">
-                    <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False">
-                        <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
-                    </ScrollViewer>
-                </Border>
-                <Grid x:Name="ViewportHost" Grid.Row="1" Background="{StaticResource Bg0}" ClipToBounds="True">
-                    <ui:CanvasView x:Name="View"/>
-
-                    <Grid x:Name="Welcome" Background="{StaticResource Bg0}">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,40">
-                            <Image Source="pack://application:,,,/Assets/logo.png" Width="84" Height="84" RenderOptions.BitmapScalingMode="HighQuality"/>
-                            <TextBlock x:Name="WelcomeTitle" Text="Easel" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,4"/>
-                            <TextBlock Text="A fast, private image editor. Everything stays on your computer." Foreground="{StaticResource Muted}" HorizontalAlignment="Center" FontSize="13.5"/>
-                            <StackPanel x:Name="WelcomeButtons" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,18"/>
-                            <TextBlock Text="…or drop images or .ppee projects anywhere in this window, or paste with Ctrl+V." Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
-                        </StackPanel>
-                    </Grid>
-
-                    <Border x:Name="DropHint" Visibility="Collapsed" IsHitTestVisible="False" BorderBrush="{StaticResource Accent}" BorderThickness="2" CornerRadius="8" Margin="12" Background="{StaticResource DropFill}">
-                        <TextBlock x:Name="DropText" Text="Drop to open" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-
-                    <Border x:Name="ToastBox" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,30"
-                            Background="{StaticResource ToastBg}" BorderBrush="{StaticResource ToastBorder}" BorderThickness="1" CornerRadius="6" Padding="16,9" MaxWidth="640">
-                        <TextBlock x:Name="ToastText" TextWrapping="Wrap" FontSize="13"/>
-                    </Border>
-                </Grid>
-            </Grid>
-
-            <!-- Panels -->
-            <Border Grid.Column="2" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderDark}" BorderThickness="1,0,0,0">
-                <Grid>
+            <Border Grid.Column="1" Grid.RowSpan="4" Width="264" Background="#26282D"
+                    BorderBrush="{StaticResource BorderDark}" BorderThickness="1,1,0,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsChecked, ElementName=ShowPanels}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsChecked, ElementName=CanvasOnly}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid Margin="10">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="200"/>
+                        <RowDefinition Height="2*" MinHeight="232"/>
+                        <RowDefinition Height="14"/>
+                        <RowDefinition Height="*" MinHeight="100"/>
                     </Grid.RowDefinitions>
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="LAYERS" Style="{StaticResource PanelHeader}"/>
-                        <StackPanel x:Name="LayerControls" DockPanel.Dock="Top" Margin="10,0,10,8"/>
-                        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,1,0,0" Padding="6,4">
-                            <StackPanel x:Name="LayerButtons" Orientation="Horizontal"/>
+                        <DockPanel DockPanel.Dock="Top" Margin="4,2,2,10">
+                            <StackPanel x:Name="LayerHeader" DockPanel.Dock="Right" Orientation="Horizontal"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{StaticResource Muted}" StrokeThickness="1.5" StrokeLineJoin="Round" VerticalAlignment="Center"
+                                      Data="M1,6 L10,1 19,6 10,11 Z M1,10 L10,15 19,10 M1,14 L10,19 19,14"/>
+                                <TextBlock Text="Layers" Margin="9,0" Style="{StaticResource DockTitle}"/>
+                                <TextBlock x:Name="LayerCount" VerticalAlignment="Center" Foreground="#ABB0BA"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <StackPanel x:Name="LayerControls" DockPanel.Dock="Top" Margin="3,0,3,6"/>
+                        <Border DockPanel.Dock="Bottom" Background="{StaticResource Bg1}" Padding="4,3" CornerRadius="7" Margin="0,6,0,0">
+                            <UniformGrid x:Name="LayerButtons" Rows="1"/>
                         </Border>
-                        <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,1,0,0">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                                <StackPanel x:Name="LayersList"/>
-                            </ScrollViewer>
-                        </Border>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <StackPanel x:Name="LayersList"/>
+                        </ScrollViewer>
                     </DockPanel>
-                    <DockPanel Grid.Row="1">
-                        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,1,0,0">
-                            <TextBlock Text="HISTORY" Style="{StaticResource PanelHeader}"/>
-                        </Border>
-                        <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,1,0,0">
-                            <ScrollViewer x:Name="HistoryScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
-                                <StackPanel x:Name="HistoryList"/>
-                            </ScrollViewer>
-                        </Border>
+                    <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" Background="Transparent" Focusable="False"
+                                  ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" ShowsPreview="True" ToolTip="Drag to resize Layers and History">
+                        <GridSplitter.Template>
+                            <ControlTemplate TargetType="GridSplitter">
+                                <Grid Background="Transparent">
+                                    <Border Height="1" Background="{StaticResource Line}"/>
+                                    <Border Height="3" Width="34" CornerRadius="2" Background="{StaticResource Muted}"/>
+                                </Grid>
+                            </ControlTemplate>
+                        </GridSplitter.Template>
+                    </GridSplitter>
+                    <DockPanel Grid.Row="2">
+                        <DockPanel DockPanel.Dock="Top" Margin="4,4,2,8">
+                            <StackPanel x:Name="HistoryActions" DockPanel.Dock="Right" Orientation="Horizontal"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Path Stroke="{StaticResource Muted}" StrokeThickness="1.5" VerticalAlignment="Center"
+                                      Data="M2,8 A8,8 0 1 1 3,14 M2,2 V8 H8 M10,5 V10 L14,12"/>
+                                <TextBlock Text="History" Margin="9,0" Style="{StaticResource DockTitle}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <ScrollViewer x:Name="HistoryScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <StackPanel x:Name="HistoryList"/>
+                        </ScrollViewer>
                     </DockPanel>
                 </Grid>
             </Border>
-        </Grid>
-
-        <!-- Status bar -->
-        <Border Grid.Row="3" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderDark}" BorderThickness="0,1,0,0">
-            <DockPanel Margin="10,0" LastChildFill="True">
-                <TextBlock x:Name="StatusZoom" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="52" TextAlignment="Right" Foreground="{StaticResource Muted}"/>
+            <DockPanel Grid.Row="3" Margin="14,0,10,0">
+                <StackPanel x:Name="ZoomActions" Orientation="Horizontal" DockPanel.Dock="Right">
+                    <TextBlock x:Name="StatusZoom" VerticalAlignment="Center" MinWidth="48" TextAlignment="Center"/>
+                </StackPanel>
                 <TextBlock x:Name="StatusSize" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" Foreground="{StaticResource Muted}"/>
                 <TextBlock x:Name="StatusPos" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" MinWidth="96" Foreground="{StaticResource Muted}"/>
                 <TextBlock x:Name="StatusInfo" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="18,0,0,0" Foreground="{StaticResource Accent2}"/>
                 <TextBlock x:Name="StatusHint" VerticalAlignment="Center" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
-        </Border>
+        </Grid>
+
+        <Grid x:Name="Welcome" Grid.Row="1" Background="{StaticResource Bg0}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,30">
+                <StackPanel VerticalAlignment="Center" Width="330" Margin="0,0,60,0">
+                    <TextBlock x:Name="WelcomeTitle" FontSize="44" FontWeight="SemiBold"/>
+                    <TextBlock Text="Drop an image or project anywhere." Foreground="#BBC0C9" FontSize="15" Margin="0,6,0,26"/>
+                    <StackPanel x:Name="WelcomeButtons"/>
+                    <TextBlock Text="Paste from the clipboard with Ctrl+V" Foreground="#ABB0BA" Margin="0,14,0,0"/>
+                </StackPanel>
+                <Button x:Name="SampleButton" Style="{StaticResource Btn}" Padding="0" BorderThickness="0" Background="Transparent"
+                        ToolTip="Open the editable three-layer sample">
+                    <StackPanel>
+                        <Grid Width="384" Height="240" ClipToBounds="True">
+                            <Grid.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#1D2B64" Offset="0"/>
+                                    <GradientStop Color="#F8A46B" Offset="0.55"/>
+                                    <GradientStop Color="#F7D794" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Grid.Background>
+                            <Ellipse Fill="#FFF6D5" Width="54" Height="54" Margin="138,10,0,0"/>
+                            <Path Fill="#3B3355" Data="M0,156 C65,148 91,101 147,132 S257,188 318,158 L384,140 V240 H0Z"/>
+                            <Path Fill="#2A2540" Data="M0,172 Q91,135 170,177 T314,172 Q354,155 384,163 V240 H0Z"/>
+                            <Path Fill="#16132A" Data="M0,188 Q64,188 135,213 T279,201 Q340,174 384,201 V240 H0Z"/>
+                            <TextBlock Text="Easel" FontFamily="Georgia" FontWeight="Bold" FontSize="36" Margin="30,24" Foreground="White"/>
+                        </Grid>
+                        <DockPanel Margin="0,14,0,2">
+                            <TextBlock DockPanel.Dock="Right" Foreground="#ABB0BA" Text="3 layers    ·    1280 × 800"/>
+                            <TextBlock Text="Try the sample  →" FontWeight="SemiBold"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+        <Grid Grid.Row="1" IsHitTestVisible="False">
+            <Border x:Name="DropHint" Visibility="Collapsed" IsHitTestVisible="False" BorderBrush="{StaticResource Accent}" BorderThickness="2" CornerRadius="8" Margin="12" Background="{StaticResource DropFill}">
+                <TextBlock x:Name="DropText" Text="Drop to open" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+
+            <Border x:Name="ToastBox" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,30"
+                    Background="{StaticResource ToastBg}" BorderBrush="{StaticResource ToastBorder}" BorderThickness="1" CornerRadius="6" Padding="16,9" MaxWidth="640">
+                <TextBlock x:Name="ToastText" TextWrapping="Wrap" FontSize="13"/>
+            </Border>
+        </Grid>
     </Grid>
 </Window>
