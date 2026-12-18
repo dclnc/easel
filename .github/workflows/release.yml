@@ -1,0 +1,85 @@
+# Builds Easel on Windows, runs the engine self-tests and publishes a GitHub
+# release with Easel-Setup-<version>.exe attached.
+#
+# Start it either way:
+#   - Actions tab -> Release -> Run workflow, enter the version (e.g. 2.0.0)
+#   - push a tag:  git tag v2.0.0 && git push origin v2.0.0
+# Pull requests run the build and tests only, without publishing.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, without the v (e.g. 2.0.0)
+        required: true
+      skip_tests:
+        description: Skip the engine self-tests and publish anyway
+        type: boolean
+        default: false
+  push:
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Work out version
+        id: ver
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $v = if ('${{ github.event_name }}' -eq 'push') { '${{ github.ref_name }}'.TrimStart('v') } else { '${{ inputs.version }}'.TrimStart('v') }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Build and test
+        shell: pwsh
+        run: |
+          $version = '${{ steps.ver.outputs.version }}'
+          if (-not $version) { $version = '2.0.0' }
+          $buildArgs = @{ Version = $version }
+          if ('${{ inputs.skip_tests }}' -eq 'true') { $buildArgs.SkipTests = $true }
+          .\build.ps1 @buildArgs
+
+      - name: Publish release
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $installer = "dist\Easel-Setup-$env:VERSION.exe"
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          @"
+          Easel $env:VERSION is a fast, private image editor for Windows: layers, selections, brushes, adjustments and filters. No ads, no accounts, and your images never leave your computer.
+
+          - Layers with 16 blend modes, editable text layers, and layered ``.ppee`` project files that keep every layer editable
+          - Rectangle, ellipse, lasso and magic-wand selections; brush with pen pressure, clone stamp, gradient, shapes and free transform
+          - Adjustments and filters with live preview (levels, hue/saturation, Gaussian blur, unsharp mask and more)
+          - Opens PNG, JPG, WebP, GIF, BMP, TIFF, ICO, HEIC/AVIF (with Windows codecs) and SVG; exports PNG, JPG or WebP
+          - 50 steps of undo/redo with a clickable History panel
+
+          ### Install
+
+          Download **Easel-Setup-$env:VERSION.exe** below and run it. It installs for your account only, no administrator rights needed. Requires 64-bit Windows 10 (1809+) or Windows 11.
+
+          The installer is not code-signed, so Windows SmartScreen may ask for confirmation the first time: choose **More info -> Run anyway**.
+
+          ### Files
+
+          | File | What it is | SHA-256 |
+          |---|---|---|
+          | Easel-Setup-$env:VERSION.exe | Installer | ``$hash`` |
+          "@ | Set-Content -Encoding utf8 notes.md
+          gh release create "v$env:VERSION" $installer --title "Easel $env:VERSION" --notes-file notes.md --target $env:GITHUB_SHA
