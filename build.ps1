@@ -55,11 +55,11 @@ if (Test-Path $app) { Remove-Item -LiteralPath $app -Recurse -Force }
 if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Invoke-Dotnet publish (Join-Path $root 'src\Easel\Easel.csproj') -c Release -r win-x64 --self-contained true `
-    -p:PublishReadyToRun=true -p:DebugType=none -p:Version=$Version -o $app -v q
+    "-p:PublishReadyToRun=true" "-p:DebugType=none" "-p:Version=$Version" -o $app -v q
 
 Write-Host '== Building the uninstaller' -ForegroundColor Cyan
 $setupProj = Join-Path $root 'installer\Setup.csproj'
-Invoke-Dotnet build $setupProj -c Release --no-incremental -p:Version=$Version -o (Join-Path $stage 'uninstaller') -v q
+Invoke-Dotnet build $setupProj -c Release --no-incremental "-p:Version=$Version" -o (Join-Path $stage 'uninstaller') -v q
 Copy-Item (Join-Path $stage 'uninstaller\Uninstall.exe') $app
 
 Write-Host '== Packing' -ForegroundColor Cyan
@@ -71,11 +71,11 @@ $packProj = Join-Path $stage 'pack.proj'
   </Target>
 </Project>
 '@ | Set-Content -LiteralPath $packProj -Encoding UTF8
-Invoke-Dotnet msbuild $packProj -t:Pack "-p:SrcDir=$app" "-p:DstZip=$zip" -v:q
+Invoke-Dotnet msbuild $packProj "-t:Pack" "-p:SrcDir=$app" "-p:DstZip=$zip" "-v:q"
 Remove-Item -LiteralPath $packProj -Force
 
 Write-Host '== Building the installer' -ForegroundColor Cyan
-Invoke-Dotnet build $setupProj -c Release --no-incremental -p:Version=$Version "-p:PayloadZip=$zip" -o (Join-Path $stage 'setup') -v q
+Invoke-Dotnet build $setupProj -c Release --no-incremental "-p:Version=$Version" "-p:PayloadZip=$zip" -o (Join-Path $stage 'setup') -v q
 $setup = Join-Path $dist "Easel-Setup-$Version.exe"
 Copy-Item (Join-Path $stage 'setup\Easel-Setup.exe') $setup -Force
 Remove-Item -LiteralPath $stage -Recurse -Force
