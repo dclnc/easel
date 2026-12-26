@@ -12,7 +12,7 @@ Run **`Easel-Setup-2.0.0.exe`** (build it with `.\build.ps1`; it lands in `dist\
 
 - Installs for your account only, into `%LOCALAPPDATA%\Programs\Easel`. No administrator rights are needed.
 - Adds a Start menu entry, opens `.ppee` projects with Easel, and puts Easel in **Open with** for images. It does not change your default image viewer.
-- Uninstall from **Settings › Apps › Installed apps**, or run `Uninstall.exe` in the install folder. Nothing is left behind.
+- Uninstall from **Settings › Apps › Installed apps**, or run `Uninstall.exe` in the install folder. This removes the app, its shortcuts and its file associations. Your images and projects are not touched.
 - `Easel-Setup-2.0.0.exe /quiet` installs without showing a window; `Uninstall.exe /quiet` removes it the same way.
 
 The installer is not code-signed, so Windows SmartScreen may ask for confirmation the first time (**More info › Run anyway**).
