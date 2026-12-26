@@ -6,7 +6,7 @@ A Windows image editor in C# and WPF on .NET 10. "How it's built" in `README.md`
 - Everything: `.\build.ps1`. It runs the engine tests, then builds the app and its installer into `dist\`. It doesn't install anything.
 - If `dotnet` isn't found, use the copy in `.tools\dotnet\dotnet.exe`.
 - Engine tests only: `dotnet run --project tests\Easel.SelfTest -c Release`
-- After changing anything on screen, also run `Easel.exe --selfcheck <empty folder>` on the built app. It opens the real window, tries every tool, dialog and menu, and saves screenshots and a report. Look at the screenshots, because the engine tests can't see the window.
+- After changing the app, use the `verify` skill in `.claude/skills/verify`. It runs the engine tests, then opens the real window, tries every tool, dialog and menu, and saves screenshots. Look at them, because the tests can't see a cut-off label.
 
 ## Keep these as they are
 - Never change a layer's pixels in place. Get a fresh copy first with `Layer.Mutable()`, `CoverRect()` or `PrepareForPaint()`. Undo steps share the same pixels, so editing them directly corrupts the undo history.
