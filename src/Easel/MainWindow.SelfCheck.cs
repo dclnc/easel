@@ -142,9 +142,16 @@ public partial class MainWindow
                 return; // give previews a tick to finish
             }
             timer.Stop();
-            Capture(c, dlg, shot + "-dialog");
-            Capture(c, this, shot + "-window");
-            if (accept) dlg.Accept(); else dlg.Close();
+            // Nothing else closes the dialog, so whatever goes wrong here must be reported and must not leave it open.
+            try
+            {
+                Capture(c, dlg, shot + "-dialog");
+                Capture(c, this, shot + "-window");
+                if (accept) dlg.Accept(); else dlg.Close();
+                if (dlg.IsVisible) c.Ok(false, $"{shot}: dialog did not close");
+            }
+            catch (Exception ex) { c.Ok(false, $"{shot}: {ex}"); }
+            finally { if (dlg.IsVisible) dlg.Close(); }
         };
         timer.Start();
         open();
@@ -156,6 +163,8 @@ public partial class MainWindow
     {
         Directory.CreateDirectory(dir);
         var c = new Check(dir);
+        // The app only shows a short message for an unexpected error; here it has to count as a failure.
+        Application.Current.DispatcherUnhandledException += (_, e) => c.Ok(false, "unexpected error: " + e.Exception);
         try
         {
             await SelfCheckBody(c);
@@ -407,6 +416,15 @@ public partial class MainWindow
         }
 
         /* ----- dialogs ----- */
+        var stuck = new Check(c.Dir) { Shot = c.Shot };
+        WithDialog(stuck, "refusing", () =>
+        {
+            var refusing = new Dlg(this, "Refuses to close", 300);
+            refusing.AddButton("Apply", () => false, primary: true);
+            refusing.Run();
+        });
+        c.Shot = stuck.Shot;
+        c.Ok(stuck.Failed == 1, "a dialog that does not close is reported instead of hanging the self-check");
         WithDialog(c, "new", () => Run("newDocument"));
         c.Ok(Docs.Count == 2 && Doc!.Width == 1280 && Doc.Height == 720, "New dialog creates a 1280x720 document");
         await Idle();
