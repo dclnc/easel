@@ -15,7 +15,11 @@ public static class AppInfo
     public static readonly string Version = typeof(AppInfo).Assembly.GetName().Version?.ToString(3) ?? "2.0.0";
 }
 
-public sealed record SelectChoice(string Value, string Label);
+public sealed record SelectChoice(string Value, string Label)
+{
+    /// <summary>What a closed drop-down shows.</summary>
+    public override string ToString() => Label;
+}
 
 public static class UiKit
 {
@@ -75,16 +79,18 @@ public static class UiKit
         return c;
     }
 
-    public static Button Button(string label, Action onClick, string style = "Btn")
+    public static Button Button(string label, Action onClick, string? style = null)
     {
-        var b = new Button { Content = label, Style = Style(style) };
+        var b = new Button { Content = label };
+        if (style != null) b.Style = Style(style);
         b.Click += (_, _) => onClick();
         return b;
     }
 
     public static Button IconButton(string icon, string tip, Action onClick, double size = 16)
     {
-        var b = new Button { Content = Icons.Make(icon, size), ToolTip = tip, Style = Style("IconBtn") };
+        var b = new Button { Content = Icons.Make(icon, size), ToolTip = tip, Style = Style("IconButton"), Focusable = false };
+        System.Windows.Automation.AutomationProperties.SetName(b, tip);
         b.Click += (_, _) => onClick();
         return b;
     }
@@ -100,6 +106,9 @@ public static class UiKit
 /// <summary>A labelled slider with a number box: drag anywhere on the track, type a value, or use the wheel.</summary>
 public sealed class RangeRow : Grid
 {
+    /// <summary>Let the number box reach the right edge when nothing in the group has a unit.</summary>
+    internal void HideUnit() => ColumnDefinitions[3].Width = new GridLength(0);
+
     internal void SetCompactWidth(double track)
     {
         ColumnDefinitions[1].Width = new GridLength(track);
@@ -136,11 +145,14 @@ public sealed class RangeRow : Grid
 
         _box = new TextBox
         {
-            Width = 46, Margin = new Thickness(8, 0, 0, 0), Text = UiKit.Num(value),
+            Width = 52, Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(8, 0, 0, 0), Text = UiKit.Num(value),
             HorizontalContentAlignment = HorizontalAlignment.Right, IsUndoEnabled = false,
         };
         SetColumn(_box, 2);
         Children.Add(_box);
+
+        System.Windows.Automation.AutomationProperties.SetName(_slider, label);
+        System.Windows.Automation.AutomationProperties.SetName(_box, label);
 
         var u = UiKit.Label(unit);
         u.Margin = new Thickness(4, 0, 0, 0);
@@ -190,7 +202,7 @@ public sealed class RangeRow : Grid
 
     private void FromMouse(MouseEventArgs e)
     {
-        const double thumb = 13;
+        const double thumb = 8; // what the round handle adds to the track
         double w = Math.Max(1, _slider.ActualWidth - thumb);
         double t = Math.Clamp((e.GetPosition(_slider).X - thumb / 2) / w, 0, 1);
         _slider.Value = Snap(_min + t * (_max - _min));
@@ -235,7 +247,7 @@ public sealed class RangeRow : Grid
 /// <summary>A modal dialog in the app's style: a column of content and a row of buttons.</summary>
 public class Dlg : Window
 {
-    public readonly StackPanel Body = new() { Margin = new Thickness(18, 14, 18, 8) };
+    public readonly StackPanel Body = new() { Margin = new Thickness(24, 16, 24, 8) };
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
     private readonly TextBlock _error;
     private Button? _primary;
@@ -254,15 +266,11 @@ public class Dlg : Window
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = UiKit.Brush("Bg1");
-        Foreground = UiKit.Brush("Text");
-        FontSize = 12.5;
-        UseLayoutRounding = true;
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
-        Native.DarkTitleBar(this);
+        Style = UiKit.Style("AppWindow");
+        SourceInitialized += (_, _) => AppStyle.DarkTitleBar(this);
 
-        _error = new TextBlock { Foreground = UiKit.Brush("Danger"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 12, 0) };
-        var footer = new DockPanel { Margin = new Thickness(0, 6, 14, 14), LastChildFill = true };
+        _error = new TextBlock { Foreground = UiKit.Brush("Danger"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 0, 12, 0) };
+        var footer = new DockPanel { Margin = new Thickness(0, 8, 24, 20), LastChildFill = true };
         DockPanel.SetDock(_buttons, Dock.Right);
         footer.Children.Add(_buttons);
         footer.Children.Add(_error);
@@ -321,9 +329,9 @@ public class Dlg : Window
     {
         var b = new Button
         {
-            Content = label, MinWidth = 82, Margin = new Thickness(8, 0, 0, 0),
-            Style = UiKit.Style(primary ? "BtnPrimary" : "Btn"), IsDefault = primary, IsCancel = cancel,
+            Content = label, MinWidth = 80, Margin = new Thickness(8, 0, 0, 0), IsDefault = primary, IsCancel = cancel,
         };
+        if (primary) b.Style = UiKit.Style("Primary");
         b.Click += (_, _) =>
         {
             if (cancel) { Close(); return; }
@@ -366,7 +374,7 @@ public class Dlg : Window
 /// <summary>Hue / saturation / value colour picker with hex and RGB entry. GPU-composited SV gradient, zero CPU bitmap churn.</summary>
 public sealed class ColorDialog : Dlg
 {
-    private const int SvW = 300, SvH = 190, HueH = 14;
+    private const int SvW = 344, SvH = 210, HueH = 14;
     private static readonly LinearGradientBrush HueBrush = CreateHueBrush();
     private static readonly LinearGradientBrush SvWhiteOverlay = CreateWhiteOverlay();
     private static readonly LinearGradientBrush SvBlackOverlay = CreateBlackOverlay();
@@ -400,12 +408,12 @@ public sealed class ColorDialog : Dlg
     private readonly Ellipse _svDot = new() { Width = 12, Height = 12, Stroke = Brushes.White, StrokeThickness = 2, IsHitTestVisible = false };
     private readonly Border _hueBar = new() { Width = 4, Height = HueH + 4, BorderBrush = Brushes.White, BorderThickness = new Thickness(1), Background = Brushes.Transparent, IsHitTestVisible = false };
     private readonly Border _preview;
-    private readonly TextBox _hex = new() { Width = 76, IsUndoEnabled = false };
+    private readonly TextBox _hex = new() { Width = 84, IsUndoEnabled = false };
     private readonly TextBox[] _rgb =
     [
-        new() { Width = 46, IsUndoEnabled = false },
-        new() { Width = 46, IsUndoEnabled = false },
-        new() { Width = 46, IsUndoEnabled = false },
+        new() { Width = 52, Padding = new Thickness(6, 0, 6, 0), IsUndoEnabled = false },
+        new() { Width = 52, Padding = new Thickness(6, 0, 6, 0), IsUndoEnabled = false },
+        new() { Width = 52, Padding = new Thickness(6, 0, 6, 0), IsUndoEnabled = false },
     ];
     private bool _updating;
     private double _lastHueDrawn = -1;
@@ -438,7 +446,7 @@ public sealed class ColorDialog : Dlg
         Drag(hue, p => { _h = Math.Clamp(p.X / SvW, 0, 1) * 360; FromHsv(); });
         Add(hue);
 
-        _preview = new Border { Height = 34, CornerRadius = new CornerRadius(4), BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), Background = _previewBrush };
+        _preview = new Border { Height = 32, CornerRadius = new CornerRadius(8), BorderBrush = UiKit.Brush("Track"), BorderThickness = new Thickness(1), Background = _previewBrush };
         Add(_preview);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 2) };
         row.Children.Add(Lbl("Hex"));
@@ -461,7 +469,7 @@ public sealed class ColorDialog : Dlg
             Set(c, fromHex: true);
         };
         AddButton("Cancel", cancel: true);
-        AddButton("OK", primary: true);
+        AddButton("Use colour", primary: true);
         Refresh(false, false);
     }
 

@@ -65,7 +65,7 @@ public static class Icons
 
     private static DashStyle CreateDash()
     {
-        var d = new DashStyle([3 / 1.7, 2.2 / 1.7 + 1], 0);
+        var d = new DashStyle([3 / 2.0, 2.2 / 2.0 + 1], 0);
         d.Freeze();
         return d;
     }
@@ -80,8 +80,8 @@ public static class Icons
     private static PenPair GetPens(Brush fg)
     {
         if (PenCache.TryGetValue(fg, out var pair)) return pair;
-        var solid = new Pen(fg, 1.7) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
-        var dashed = new Pen(fg, 1.7) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round, DashStyle = Dash };
+        var solid = new Pen(fg, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+        var dashed = new Pen(fg, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round, DashStyle = Dash };
         if (fg.IsFrozen) { solid.Freeze(); dashed.Freeze(); }
         pair = new PenPair(solid, dashed);
         PenCache.AddOrUpdate(fg, pair);

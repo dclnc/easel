@@ -107,9 +107,9 @@ src/Easel/
     TextRenderer.cs   text layers
   IO/               image decode/encode, .ppee projects
   Tools/            one class per tool, plus free transform
-  UI/               theme, icons, viewport element, dialogs, colour picker
+  UI/               app style (AppStyle, a shared copy) and theme, icons, viewport element, dialogs, colour picker
   MainWindow.*.cs   the editor: documents, view and input, commands, panels, dialogs
-installer/          Setup.cs: the installer and uninstaller (one small program)
+installer/          Setup.cs: the installer and uninstaller (one small program), AppForms.cs: its look
 tests/Easel.SelfTest  headless engine tests and benchmarks
 tools/make-icon.ps1 renders the app icon
 ```

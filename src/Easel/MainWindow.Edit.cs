@@ -110,7 +110,7 @@ public partial class MainWindow
 
         if (!TryCopyPixels(d, l, merged, out var cut, out var region))
         {
-            Toast(d.Selection == null ? "Nothing to copy — the layer is empty." : "Nothing to copy — the selected area is empty.");
+            Toast(d.Selection == null ? "Nothing to copy. The layer is empty." : "Nothing to copy. The selected area is empty.");
             return false;
         }
 
@@ -602,6 +602,7 @@ public partial class MainWindow
             {
                 var row = new RangeRow(p.Label, p.Min, p.Max, p.Step, p.Value, p.Unit);
                 row.Input += v => { values[p.Id] = v; Schedule(); };
+                if (def.Params.All(x => x.Unit.Length == 0)) row.HideUnit();
                 dlg.Add(row);
             }
         }
@@ -611,10 +612,10 @@ public partial class MainWindow
             if (on) Schedule();
             else { st.CancelPending(); Show(); }
         });
-        previewBox.Margin = new Thickness(0, 10, 0, 0);
+        previewBox.Margin = new Thickness(96, 6, 0, 6);
         dlg.Add(previewBox);
         dlg.AddButton("Cancel", cancel: true);
-        dlg.AddButton("OK", primary: true);
+        dlg.AddButton("Apply", primary: true);
 
         // Hoisted SKImage in live preview (zero per-band SKImage alloc/dispose churn).
         l.Render = canvas =>

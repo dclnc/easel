@@ -14,7 +14,7 @@ namespace Easel.Core;
 /// </summary>
 public static unsafe class ViewBlit
 {
-    public const uint Background = 0xFF1E1F22;
+    public const uint Background = 0xFF222225;
     private const uint CheckA = 0xFFFFFFFF, CheckB = 0xFFCFCFCF;
 
     // 24-entry lookup table so any 8-pixel window starting at ((cx + (phase << 3)) & 15) loads in 1 vector op.

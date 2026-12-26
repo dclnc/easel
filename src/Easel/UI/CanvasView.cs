@@ -103,27 +103,6 @@ public sealed unsafe class CanvasView : FrameworkElement
 
 internal static partial class Native
 {
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-
     [DllImport("user32.dll")]
     public static extern uint GetClipboardSequenceNumber();
-
-    /// <summary>Ask Windows for a dark title bar to match the rest of the window.</summary>
-    public static void DarkTitleBar(Window w)
-    {
-        void Apply()
-        {
-            var hwnd = new WindowInteropHelper(w).Handle;
-            if (hwnd == IntPtr.Zero) return;
-            int on = 1;
-            // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE (19 on early Windows 10 builds).
-            if (DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int)) != 0) DwmSetWindowAttribute(hwnd, 19, ref on, sizeof(int));
-            // 35 = DWMWA_CAPTION_COLOR (Windows 11): match the menu bar.
-            int color = 0x00312D2B; // COLORREF 0x00BBGGRR of #2b2d31
-            DwmSetWindowAttribute(hwnd, 35, ref color, sizeof(int));
-        }
-        if (new WindowInteropHelper(w).Handle != IntPtr.Zero) Apply();
-        else w.SourceInitialized += (_, _) => Apply();
-    }
 }

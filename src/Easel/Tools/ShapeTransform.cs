@@ -548,7 +548,7 @@ public sealed unsafe class TransformSession
         loop[4] = loop[0];
 
         float u = (float)app.Ui;
-        var accent = new SKColor(0x2f, 0x8a, 0xe0);
+        var accent = new SKColor(0xf0, 0x90, 0x3f);
         using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 3 * u, Color = SKColors.Black };
         c.DrawPoints(SKPointMode.Polygon, loop, paint);
         paint.StrokeWidth = u;
