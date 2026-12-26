@@ -42,6 +42,9 @@ public static class UiKit
         return s;
     }
 
+    /// <summary>The label column of a row. It grows to fit, and all rows of a dialog share the widest, so they stay lined up.</summary>
+    internal static ColumnDefinition LabelColumn() => new() { Width = GridLength.Auto, MinWidth = 96, SharedSizeGroup = "Label" };
+
     public static TextBlock Label(string text, bool muted = true) => new()
     {
         Text = text, VerticalAlignment = VerticalAlignment.Center, Foreground = Brush(muted ? "Muted" : "Text"),
@@ -128,7 +131,7 @@ public sealed class RangeRow : Grid
     public RangeRow(string label, double min, double max, double step, double value, string unit = "", bool compact = false)
     {
         _min = min; _max = max; _step = step <= 0 ? 1 : step;
-        ColumnDefinitions.Add(new ColumnDefinition { Width = compact ? GridLength.Auto : new GridLength(96) });
+        ColumnDefinitions.Add(compact ? new ColumnDefinition { Width = GridLength.Auto } : UiKit.LabelColumn());
         ColumnDefinitions.Add(new ColumnDefinition { Width = compact ? new GridLength(96) : new GridLength(1, GridUnitType.Star) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = compact ? GridLength.Auto : new GridLength(22) });
@@ -279,6 +282,7 @@ public class Dlg : Window
         root.Children.Add(footer);
         root.Children.Add(Body);
         Content = root;
+        Grid.SetIsSharedSizeScope(Body, true);
         Closed += (_, _) => { if (!Accepted) Cancelled?.Invoke(); };
 
         // Esc always closes, even when the only button is "Close". (A Cancel button, or an open drop-down, gets the key first.)
@@ -311,8 +315,10 @@ public class Dlg : Window
     public Grid Field(string label, params FrameworkElement[] controls)
     {
         var g = new Grid { Margin = new Thickness(0, 4, 0, 4) };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
-        g.Children.Add(UiKit.Label(label));
+        g.ColumnDefinitions.Add(UiKit.LabelColumn());
+        var text = UiKit.Label(label);
+        text.Margin = new Thickness(0, 0, 8, 0);
+        g.Children.Add(text);
         for (int i = 0; i < controls.Length; i++)
         {
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 0 && double.IsNaN(controls[i].Width) ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });

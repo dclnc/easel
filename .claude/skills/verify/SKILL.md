@@ -5,7 +5,7 @@ description: Build Easel, run every check, and look at the real window. Use afte
 
 # Verify Easel
 
-Passing checks don't prove the window looks right. They can all pass while a label is cut off, so step 2 matters as much as step 1.
+Passing checks don't prove the window looks right. They catch cut-off text in most dialogs, but not controls that overlap, sit out of line or are hard to read, so step 2 matters as much as step 1.
 
 ## 1. Run the checks
 
