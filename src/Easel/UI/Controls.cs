@@ -12,7 +12,7 @@ public static class AppInfo
 {
     /// <summary>The product name shown in the UI. Tentative, so it lives in exactly one place.</summary>
     public const string Name = "Easel";
-    public static readonly string Version = typeof(AppInfo).Assembly.GetName().Version?.ToString(3) ?? "2.0.0";
+    public static readonly string Version = typeof(AppInfo).Assembly.GetName().Version?.ToString(3) ?? "2.1.0";
 }
 
 public sealed record SelectChoice(string Value, string Label)
