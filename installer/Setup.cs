@@ -99,7 +99,7 @@ namespace EaselSetup
             }
             catch (Exception ex)
             {
-                if (!quiet) MessageBox.Show(ex.Message, Product.Name + " Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!quiet) MessageForm.Show(Product.Name + " Setup", ex.Message, "Close");
                 return 1;
             }
         }
@@ -417,12 +417,11 @@ namespace EaselSetup
                               string.Equals(Path.GetFileName(dir), Product.Name, StringComparison.OrdinalIgnoreCase);
             if (!looksRight)
             {
-                if (!quiet) MessageBox.Show("Easel was not found in:\n" + dir, "Uninstall Easel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!quiet) MessageForm.Show("Uninstall Easel", "Easel was not found in:\n" + dir, "Close");
                 DeleteSelfLater();
                 return 1;
             }
-            if (!quiet && MessageBox.Show("Remove Easel from this computer?\n\nYour images and projects are not touched.", "Uninstall Easel",
-                    MessageBoxButtons.OKCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.OK)
+            if (!quiet && !MessageForm.Show("Uninstall Easel", "Remove Easel from this computer?\n\nYour images and projects are not touched.", "Remove Easel", "Cancel"))
             {
                 DeleteSelfLater();
                 return 2;
@@ -437,7 +436,7 @@ namespace EaselSetup
                 }
                 catch (AppRunningException ex)
                 {
-                    if (quiet || MessageBox.Show(ex.Message, "Uninstall Easel", MessageBoxButtons.RetryCancel, MessageBoxIcon.Warning) != DialogResult.Retry)
+                    if (quiet || !MessageForm.Show("Uninstall Easel", ex.Message, "Try again", "Cancel"))
                     {
                         DeleteSelfLater();
                         return 2;
@@ -463,7 +462,7 @@ namespace EaselSetup
                     if (!(ex is IOException) && !(ex is UnauthorizedAccessException)) throw;
                     if (attempt >= 20)
                     {
-                        if (!quiet) MessageBox.Show("Some files could not be removed:\n" + dir + "\n\n" + ex.Message, "Uninstall Easel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        if (!quiet) MessageForm.Show("Uninstall Easel", "Some files could not be removed:\n" + dir + "\n\n" + ex.Message, "Close");
                         DeleteSelfLater();
                         return 1;
                     }
@@ -471,7 +470,7 @@ namespace EaselSetup
                 }
             }
             Installer.DeleteStaleOldFolders(dir);
-            if (!quiet) MessageBox.Show("Easel was removed.", "Uninstall Easel", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (!quiet) MessageForm.Show("Uninstall Easel", "Easel was removed.", "Close");
             DeleteSelfLater();
             return 0;
         }
@@ -605,109 +604,196 @@ namespace EaselSetup
         }
     }
 
-    internal sealed class SetupForm : Form
+    /// <summary>A rounded button in the app style. The primary one is soft white.</summary>
+    internal sealed class RoundButton : Button
     {
-        private static readonly Color Back = Color.FromArgb(0x2b, 0x2d, 0x31), Panel = Color.FromArgb(0x1e, 0x1f, 0x22),
-            Fore = Color.FromArgb(0xdc, 0xdd, 0xe0), Muted = Color.FromArgb(0x9a, 0x9d, 0xa4), Accent = Color.FromArgb(0x2f, 0x8a, 0xe0);
+        private readonly bool _primary;
+        private bool _hover;
 
-        private readonly CheckBox _desktop, _associate, _launch;
-        private readonly ProgressBar _bar;
+        public RoundButton(string text, bool primary)
+        {
+            _primary = primary;
+            Text = text;
+            Font = AppForms.Font();
+            Size = new Size(Math.Max(AppForms.Px(80), TextRenderer.MeasureText(text, Font).Width + AppForms.Px(24)), AppForms.Px(32));
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; base.OnMouseEnter(e); Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; base.OnMouseLeave(e); Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+            g.Clear(AppForms.Bg);
+            Color back = _primary ? (_hover ? Color.White : AppForms.Text) : (_hover ? AppForms.Selected : AppForms.Control);
+            Color fore = _primary ? AppForms.Bg : AppForms.Text;
+            if (!Enabled) { back = AppForms.Lerp(back, AppForms.Bg, 0.55f); fore = AppForms.Lerp(fore, back, 0.55f); }
+            using (var path = AppForms.RoundRect(ClientRectangle, AppForms.Px(8)))
+            using (var brush = new SolidBrush(back)) g.FillPath(brush, path);
+            TextRenderer.DrawText(g, Text, Font, ClientRectangle, fore, back,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            if (!Focused || !ShowFocusCues) return;
+            float w = AppForms.Px(2);
+            using (var path = AppForms.RoundRect(new RectangleF(w / 2, w / 2, Width - w, Height - w), AppForms.Px(8)))
+            using (var pen = new Pen(AppForms.Accent, w)) g.DrawPath(pen, path);
+        }
+    }
+
+    /// <summary>A thin progress line.</summary>
+    internal sealed class ProgressLine : Control
+    {
+        private int _value;
+
+        public ProgressLine()
+        {
+            AccessibleRole = AccessibleRole.ProgressBar;
+            AccessibleName = "Progress";
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            SetStyle(ControlStyles.Selectable, false);
+        }
+
+        /// <summary>0 to 100.</summary>
+        public int Value
+        {
+            get { return _value; }
+            set { _value = Math.Max(0, Math.Min(100, value)); Invalidate(); }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+            g.Clear(AppForms.Bg);
+            using (var path = AppForms.RoundRect(ClientRectangle, Height / 2f))
+            using (var brush = new SolidBrush(AppForms.Selected)) g.FillPath(brush, path);
+            float w = Width * _value / 100f;
+            if (w < Height) return;
+            using (var path = AppForms.RoundRect(new RectangleF(0, 0, w, Height), Height / 2f))
+            using (var brush = new SolidBrush(AppForms.Accent)) g.FillPath(brush, path);
+        }
+    }
+
+    /// <summary>A window with the app's colours, title bar and icon.</summary>
+    internal class AppForm : Form
+    {
+        public AppForm(string title)
+        {
+            Text = title;
+            AutoScaleMode = AutoScaleMode.None;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = AppForms.Bg;
+            ForeColor = AppForms.Text;
+            Font = AppForms.Font();
+            Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            AppForms.DarkTitleBar(this);
+        }
+
+        /// <summary>Line buttons up along the bottom right, in reading order.</summary>
+        protected void PlaceButtons(params Control[] buttons)
+        {
+            int x = ClientSize.Width - AppForms.Px(24);
+            for (int i = buttons.Length - 1; i >= 0; i--)
+            {
+                x -= buttons[i].Width;
+                buttons[i].Location = new Point(x, ClientSize.Height - AppForms.Px(20) - buttons[i].Height);
+                x -= AppForms.Px(8);
+            }
+        }
+    }
+
+    /// <summary>A message with one button, or a question with two. Stands in for MessageBox, which cannot be dark.</summary>
+    internal sealed class MessageForm : AppForm
+    {
+        private MessageForm(string title, string message, string yes, string no) : base(title)
+        {
+            int width = AppForms.Px(400), pad = AppForms.Px(24);
+            var text = new Label { Text = message, AutoSize = true, MaximumSize = new Size(width - 2 * pad, 0), Location = new Point(pad, pad), UseMnemonic = false };
+            Controls.Add(text);
+            ClientSize = new Size(width, text.PreferredSize.Height + pad + AppForms.Px(24 + 32 + 20));
+            var ok = new RoundButton(yes, true) { DialogResult = DialogResult.OK, TabIndex = 1 };
+            Controls.Add(ok);
+            AcceptButton = CancelButton = ok;
+            if (no == null) { PlaceButtons(ok); return; }
+            // Cancel comes first, so pressing Enter straight away changes nothing.
+            var cancel = new RoundButton(no, false) { DialogResult = DialogResult.Cancel, TabIndex = 0 };
+            Controls.Add(cancel);
+            CancelButton = cancel;
+            PlaceButtons(cancel, ok);
+        }
+
+        /// <summary>True if the main button was pressed.</summary>
+        public static bool Show(string title, string message, string yes, string no = null)
+        {
+            using (var form = new MessageForm(title, message, yes, no)) return form.ShowDialog() == DialogResult.OK;
+        }
+    }
+
+    internal sealed class SetupForm : AppForm
+    {
+        private readonly SwitchRow _desktop, _associate, _launch;
+        private readonly ProgressLine _bar;
         private readonly Label _status;
-        private readonly Button _go, _cancel;
-        private readonly Font _bodyFont, _titleFont;
-        private readonly Icon _appIcon;
-        private readonly Bitmap _logoBitmap;
+        private readonly RoundButton _go, _cancel;
         private bool _busy, _done;
 
         public int ExitCode = 2;
 
-        public SetupForm()
+        public SetupForm() : base(Product.Name + " Setup")
         {
             bool update = Installer.IsInstalled;
-            Text = Product.Name + " Setup";
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(500, 330);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Back;
-            ForeColor = Fore;
-            _bodyFont = new Font("Segoe UI", 9.5F);
-            _titleFont = new Font("Segoe UI Semibold", 20F);
-            Font = _bodyFont;
-            _appIcon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
-            Icon = _appIcon;
+            int pad = AppForms.Px(24);
+            ClientSize = new Size(AppForms.Px(420), AppForms.Px(316));
 
-            var logo = new PictureBox { Location = new Point(28, 26), Size = new Size(72, 72), SizeMode = PictureBoxSizeMode.Zoom };
+            var logo = new PictureBox { Location = new Point(pad, pad), Size = new Size(AppForms.Px(44), AppForms.Px(44)), SizeMode = PictureBoxSizeMode.Zoom };
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("logo.png"))
                 if (s != null)
                     using (var img = Image.FromStream(s))
-                        logo.Image = _logoBitmap = new Bitmap(img);
+                        logo.Image = new Bitmap(img);
             Controls.Add(logo);
+            Controls.Add(new Label { Text = (update ? "Update " : "Install ") + Product.Name, Font = AppForms.Font(18, true), Location = new Point(AppForms.Px(80), AppForms.Px(20)), AutoSize = true });
+            Controls.Add(new Label { Text = "Version " + Product.Version + ", for your account only", ForeColor = AppForms.Muted, Location = new Point(AppForms.Px(81), AppForms.Px(48)), AutoSize = true });
 
-            Controls.Add(new Label { Text = Product.Name, Font = _titleFont, Location = new Point(116, 24), AutoSize = true });
-            Controls.Add(new Label { Text = "Version " + Product.Version + "  ·  image editor", ForeColor = Muted, Location = new Point(120, 68), AutoSize = true });
+            _desktop = Row("Add a shortcut to the desktop", 0, File.Exists(Product.DesktopLink));
+            _associate = Row("Open Easel project files (.ppee) with Easel", 1, true);
+            _launch = Row("Open Easel when setup finishes", 2, true);
 
-            Controls.Add(new Label
-            {
-                Text = (update ? "This updates the copy of Easel installed for your account in:" : "Easel will be installed for your account only, in:") + "\n" + Product.InstallDir +
-                       "\nNo administrator rights are needed.",
-                ForeColor = Muted, Location = new Point(28, 118), Size = new Size(446, 58),
-            });
-
-            _desktop = Check("Add a shortcut to the desktop", new Point(30, 184), File.Exists(Product.DesktopLink));
-            _associate = Check("Open Easel project files (.ppee) with Easel", new Point(30, 210), true);
-            _launch = Check("Open Easel when setup finishes", new Point(30, 236), true);
-
-            _bar = new ProgressBar { Location = new Point(28, 188), Size = new Size(444, 14), Visible = false, Style = ProgressBarStyle.Continuous };
-            Controls.Add(_bar);
-            _status = new Label { Location = new Point(28, 210), Size = new Size(444, 44), ForeColor = Muted, Visible = false };
+            _status = new Label { Location = new Point(pad - AppForms.Px(2), AppForms.Px(100)), Size = new Size(ClientSize.Width - 2 * pad, AppForms.Px(40)), Visible = false, UseMnemonic = false };
             Controls.Add(_status);
+            _bar = new ProgressLine { Location = new Point(pad, AppForms.Px(148)), Size = new Size(ClientSize.Width - 2 * pad, AppForms.Px(4)), Visible = false };
+            Controls.Add(_bar);
 
-            var footer = new System.Windows.Forms.Panel { Dock = DockStyle.Bottom, Height = 58, BackColor = Panel };
-            Controls.Add(footer);
-            _cancel = Button("Cancel", false);
-            _cancel.Location = new Point(378, 13);
+            _cancel = new RoundButton("Cancel", false);
             _cancel.Click += (s, e) => Close();
-            footer.Controls.Add(_cancel);
-            _go = Button(update ? "Update" : "Install", true);
-            _go.Location = new Point(268, 13);
+            _go = new RoundButton(update ? "Update" : "Install", true);
             _go.Click += OnGo;
-            footer.Controls.Add(_go);
+            Controls.Add(_cancel);
+            Controls.Add(_go);
+            PlaceButtons(_cancel, _go);
             AcceptButton = _go;
             CancelButton = _cancel;
+            ActiveControl = _go;
         }
 
-        protected override void Dispose(bool disposing)
+        private SwitchRow Row(string text, int index, bool on)
         {
-            if (disposing)
+            var row = new SwitchRow
             {
-                _logoBitmap?.Dispose();
-                _appIcon?.Dispose();
-                _titleFont?.Dispose();
-                _bodyFont?.Dispose();
-            }
-            base.Dispose(disposing);
-        }
-
-        private CheckBox Check(string text, Point at, bool on)
-        {
-            var c = new CheckBox { Text = text, Location = at, AutoSize = true, Checked = on, FlatStyle = FlatStyle.Standard, ForeColor = Fore };
-            Controls.Add(c);
-            return c;
-        }
-
-        private static Button Button(string text, bool primary)
-        {
-            var b = new Button
-            {
-                Text = text, Size = new Size(100, 32), FlatStyle = FlatStyle.Flat, ForeColor = primary ? Color.White : Fore,
-                BackColor = primary ? Accent : Color.FromArgb(0x40, 0x42, 0x49), UseVisualStyleBackColor = false,
+                Text = text, Checked = on, Location = new Point(AppForms.Px(12), AppForms.Px(88 + 48 * index)),
+                Width = ClientSize.Width - AppForms.Px(24),
             };
-            b.FlatAppearance.BorderSize = 0;
-            return b;
+            Controls.Add(row);
+            return row;
         }
 
         private async void OnGo(object sender, EventArgs e)
@@ -724,7 +810,7 @@ namespace EaselSetup
             _desktop.Visible = _associate.Visible = false;
             _launch.Visible = false;
             _bar.Value = 0;
-            _status.ForeColor = Muted;
+            _status.ForeColor = AppForms.Text;
             _status.Text = "";
             _bar.Visible = _status.Visible = true;
             var options = new InstallOptions { DesktopShortcut = _desktop.Checked, AssociateProjects = _associate.Checked };
@@ -735,7 +821,7 @@ namespace EaselSetup
                 shown = pct;
                 BeginInvoke((Action)(() =>
                 {
-                    _bar.Value = Math.Max(0, Math.Min(100, pct));
+                    _bar.Value = pct;
                     _status.Text = text;
                 }));
             };
@@ -746,20 +832,22 @@ namespace EaselSetup
                 ExitCode = 0;
                 _bar.Value = 100;
                 _status.Text = "Easel is installed. You can find it in the Start menu.";
-                _launch.Location = new Point(30, 252);
+                _launch.Top = AppForms.Px(168);
                 _launch.Visible = true;
                 _go.Text = "Finish";
                 _go.Enabled = true;
                 _cancel.Visible = false;
-                _go.Location = new Point(378, 13);
+                PlaceButtons(_go);
                 _go.Focus();
             }
             catch (Exception ex)
             {
                 ExitCode = 1;
-                _status.ForeColor = Color.FromArgb(0xff, 0x8a, 0x80);
+                _status.ForeColor = AppForms.Danger;
                 _status.Text = ex is AppRunningException ? ex.Message : "Setup could not finish: " + ex.Message;
                 _go.Text = "Try again";
+                _go.Width = Math.Max(_go.Width, TextRenderer.MeasureText(_go.Text, _go.Font).Width + AppForms.Px(24));
+                PlaceButtons(_cancel, _go);
                 _go.Enabled = _cancel.Enabled = true;
             }
             finally { _busy = false; }

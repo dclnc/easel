@@ -117,7 +117,7 @@ public static class ToolUtil
         if (l == null) return null;
         if (paint && !l.Visible)
         {
-            app.Toast("The active layer is hidden — show it before painting.");
+            app.Toast("The active layer is hidden. Show it before painting.");
             return null;
         }
         return l;

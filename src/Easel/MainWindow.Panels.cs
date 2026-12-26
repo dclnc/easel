@@ -17,9 +17,8 @@ public partial class MainWindow
     private const int ThumbW = 44, ThumbH = 32;
     private const string LayerDragFormat = "EaselLayerId";
 
-    private static readonly FontFamily GeorgiaFont = new("Georgia");
-    private static readonly Brush RowActiveBrush = UiKit.Brush("EditorSelection");
-    private static readonly SolidColorBrush RowHoverBrush = CreateFrozenBrush(Color.FromArgb(0x18, 0xff, 0xff, 0xff));
+    private static readonly Brush RowActiveBrush = UiKit.Brush("Control");
+    private static readonly Brush RowHoverBrush = UiKit.Brush("Raised");
     private static readonly BitmapSource EmptyThumbBmp = CreateEmptyThumb();
 
     private readonly record struct ThumbKey(int X, int Y, int DocW, int DocH);
@@ -38,13 +37,6 @@ public partial class MainWindow
     private readonly List<HistoryRowSlot> _historySlots = [];
     private int _lastHistoryDocId = -1, _lastHistoryIndex = -1, _lastHistoryCount = -1;
 
-    private static SolidColorBrush CreateFrozenBrush(Color c)
-    {
-        var b = new SolidColorBrush(c);
-        b.Freeze();
-        return b;
-    }
-
     private static BitmapSource CreateEmptyThumb()
     {
         var px = new uint[1];
@@ -58,10 +50,9 @@ public partial class MainWindow
         public required Border Root;
         public required Button EyeBtn;
         public required FrameworkElement EyeIcon;
-        public required Border ThumbOuter;
         public required Image ThumbImg;
         public required TextBlock NameBlock;
-        public required Border TextBadge;
+        public required FrameworkElement TextIcon;
         public Core.Doc? Doc;
         public Layer? Layer;
         public bool IsActive;
@@ -73,7 +64,6 @@ public partial class MainWindow
 
     private sealed class HistoryRowSlot
     {
-        public required Border Marker;
         public required Border Root;
         public required TextBlock Label;
         public Core.Doc? Doc;
@@ -122,6 +112,7 @@ public partial class MainWindow
             if (before != null && Math.Abs(before.Opacity - l.Opacity) < 1e-9) return;
             d.Commit("Opacity", dirty: RectI.Empty);
         };
+        _opacityRow.Margin = new Thickness(8, 4, 0, 4);
         LayerControls.Children.Add(_opacityRow);
 
         foreach (var (icon, tip, cmd) in new[]
@@ -133,8 +124,6 @@ public partial class MainWindow
         {
             string shortcut = DisplayShortcut.TryGetValue(cmd, out var combo) ? $" ({FormatShortcut(combo)})" : "";
             var b = UiKit.IconButton(icon, tip + shortcut, () => Run(cmd));
-            b.Margin = new Thickness(0, 0, 2, 0);
-            b.Focusable = false;
             if (cmd == "newLayer") LayerHeader.Children.Add(b);
             else LayerButtons.Children.Add(b);
         }
@@ -144,29 +133,27 @@ public partial class MainWindow
 
     private LayerRowSlot CreateLayerRowSlot()
     {
-        var eyeIcon = Icons.Make("eye", 15);
+        var eyeIcon = Icons.Make("eye", 16);
         var eye = new Button
         {
-            Content = eyeIcon, Style = UiKit.Style("IconBtn"), Focusable = false,
-            VerticalAlignment = VerticalAlignment.Center,
+            Content = eyeIcon, Style = UiKit.Style("IconButton"), Focusable = false,
         };
         var image = new Image { Stretch = Stretch.Fill };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         var thumb = new Border
         {
-            Width = ThumbW + 2, Height = ThumbH + 2, Margin = new Thickness(4, 0, 8, 0), BorderThickness = new Thickness(1),
-            Background = UiKit.Brush("Bg0"),
+            Width = ThumbW, Height = ThumbH, Margin = new Thickness(4, 0, 10, 0), Background = Brushes.Transparent,
             Child = new Border { Background = UiKit.Brush("Checker"), Child = image, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             ToolTip = "Ctrl+click to select this layer's pixels", VerticalAlignment = VerticalAlignment.Center,
         };
         var name = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        var badge = new Border
-        {
-            Child = new TextBlock { Text = "T", FontFamily = GeorgiaFont, FontWeight = FontWeights.Bold, FontSize = 12 },
-            Padding = new Thickness(5, 1, 5, 1), Margin = new Thickness(6, 0, 4, 0), CornerRadius = new CornerRadius(3),
-            Background = UiKit.Brush("Bg3"), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Text layer — edit it with the Text tool",
-            Visibility = Visibility.Collapsed,
-        };
+        var textIcon = Icons.Make("text", 16);
+        textIcon.IsHitTestVisible = true;
+        textIcon.Margin = new Thickness(6, 0, 4, 0);
+        textIcon.VerticalAlignment = VerticalAlignment.Center;
+        textIcon.ToolTip = "Text layer. Edit it with the Text tool.";
+        textIcon.Visibility = Visibility.Collapsed;
+        System.Windows.Documents.TextElement.SetForeground(textIcon, UiKit.Brush("Muted"));
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -177,19 +164,19 @@ public partial class MainWindow
         grid.Children.Add(thumb);
         Grid.SetColumn(name, 2);
         grid.Children.Add(name);
-        Grid.SetColumn(badge, 3);
-        grid.Children.Add(badge);
+        Grid.SetColumn(textIcon, 3);
+        grid.Children.Add(textIcon);
 
         var row = new Border
         {
-            Child = grid, Padding = new Thickness(4, 7, 6, 7), CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 1, 0, 1),
-            BorderBrush = UiKit.Brush("BorderDark"), BorderThickness = new Thickness(0, 0, 0, 1), AllowDrop = true,
+            Child = grid, Padding = new Thickness(4, 0, 6, 0), Height = 48, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 2),
+            Background = Brushes.Transparent, AllowDrop = true,
         };
 
         var slot = new LayerRowSlot
         {
-            Root = row, EyeBtn = eye, EyeIcon = eyeIcon, ThumbOuter = thumb, ThumbImg = image,
-            NameBlock = name, TextBadge = badge,
+            Root = row, EyeBtn = eye, EyeIcon = eyeIcon, ThumbImg = image,
+            NameBlock = name, TextIcon = textIcon,
         };
 
         eye.Click += (_, _) =>
@@ -248,7 +235,6 @@ public partial class MainWindow
         _syncingPanel = false;
 
         int n = d.Layers.Count;
-        if (_layerSlots.Count != n) LayerCount.Text = n.ToString();
         while (_layerSlots.Count < n)
         {
             var slot = CreateLayerRowSlot();
@@ -264,8 +250,6 @@ public partial class MainWindow
 
         var textBrush = UiKit.Brush("Text");
         var mutedBrush = UiKit.Brush("Muted");
-        var accent2 = UiKit.Brush("Accent2");
-        var borderDark = UiKit.Brush("BorderDark");
         double fit = Math.Min((double)ThumbW / d.Width, (double)ThumbH / d.Height);
         double imgW = Math.Max(1, Math.Round(d.Width * fit));
         double imgH = Math.Max(1, Math.Round(d.Height * fit));
@@ -283,8 +267,7 @@ public partial class MainWindow
             slot.Root.Tag = l;
             slot.IsActive = active;
             slot.Root.Background = active ? RowActiveBrush : (slot.Root.IsMouseOver ? RowHoverBrush : Brushes.Transparent);
-            slot.Root.BorderBrush = Brushes.Transparent;
-            slot.Root.BorderThickness = new Thickness(0, 0, 0, 1);
+            ClearDropIndicator(slot.Root);
 
             if (slot.WasVisible != l.Visible)
             {
@@ -301,8 +284,7 @@ public partial class MainWindow
 
             if (slot.NameBlock.Text != l.Name) slot.NameBlock.Text = l.Name;
             slot.NameBlock.Foreground = l.Visible ? textBrush : mutedBrush;
-            slot.TextBadge.Visibility = l.IsText ? Visibility.Visible : Visibility.Collapsed;
-            slot.ThumbOuter.BorderBrush = active ? accent2 : borderDark;
+            slot.TextIcon.Visibility = l.IsText ? Visibility.Visible : Visibility.Collapsed;
             if (slot.ThumbImg.Width != imgW) slot.ThumbImg.Width = imgW;
             if (slot.ThumbImg.Height != imgH) slot.ThumbImg.Height = imgH;
 
@@ -339,7 +321,7 @@ public partial class MainWindow
     private static void ClearDropIndicator(Border row)
     {
         row.BorderBrush = Brushes.Transparent;
-        row.BorderThickness = new Thickness(0, 0, 0, 1);
+        row.BorderThickness = new Thickness(0);
     }
 
     protected override void OnPreviewMouseUp(MouseButtonEventArgs e)
@@ -357,11 +339,11 @@ public partial class MainWindow
         if (!drop)
         {
             // An accent line shows where the layer will land.
-            row.BorderBrush = UiKit.Brush("Accent2");
+            row.BorderBrush = UiKit.Brush("Accent");
             row.BorderThickness = upper ? new Thickness(0, 2, 0, 0) : new Thickness(0, 0, 0, 2);
             return;
         }
-        row.BorderThickness = new Thickness(0, 0, 0, 1);
+        ClearDropIndicator(row);
         if (Doc is not { } d || row.Tag is not Layer target) return;
         FinishTransient();
         int id = (int)e.Data.GetData(LayerDragFormat);
@@ -480,18 +462,9 @@ public partial class MainWindow
 
     private HistoryRowSlot CreateHistoryRowSlot()
     {
-        var label = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-        var marker = new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5),
-            BorderBrush = UiKit.Brush("Muted"), BorderThickness = new Thickness(1), Background = UiKit.Brush("Bg1") };
-        var track = new Grid { Width = 30, Margin = new Thickness(0, 0, 6, 0) };
-        track.Children.Add(new Border { Width = 1, Background = UiKit.Brush("Line") });
-        track.Children.Add(marker);
-        var content = new DockPanel();
-        content.Children.Add(track);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        content.Children.Add(label);
-        var row = new Border { Height = 32, Child = content, CornerRadius = new CornerRadius(6) };
-        var slot = new HistoryRowSlot { Root = row, Label = label, Marker = marker };
+        var label = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var row = new Border { Height = 32, Child = label, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent };
+        var slot = new HistoryRowSlot { Root = row, Label = label };
         row.MouseEnter += (_, _) => { if (!slot.IsCurrent) row.Background = RowHoverBrush; };
         row.MouseLeave += (_, _) => { if (!slot.IsCurrent) row.Background = Brushes.Transparent; };
         row.MouseLeftButtonDown += (_, _) =>
@@ -539,12 +512,9 @@ public partial class MainWindow
             slot.Doc = d;
             slot.Index = i;
             slot.IsCurrent = isCurrent;
-            slot.Marker.Background = isCurrent ? UiKit.Brush("EditorHighlight") : UiKit.Brush("Bg1");
-            slot.Marker.BorderBrush = isCurrent ? UiKit.Brush("EditorHighlight") : UiKit.Brush("Muted");
             string lbl = d.History[i].Label;
             if (slot.Label.Text != lbl) slot.Label.Text = lbl;
             slot.Label.Opacity = future ? 0.45 : 1;
-            slot.Label.FontStyle = future ? FontStyles.Italic : FontStyles.Normal;
             slot.Root.Background = isCurrent ? RowActiveBrush : (slot.Root.IsMouseOver ? RowHoverBrush : Brushes.Transparent);
             if (isCurrent) current = slot.Root;
         }

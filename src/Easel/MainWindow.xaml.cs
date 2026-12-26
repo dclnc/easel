@@ -63,8 +63,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Native.DarkTitleBar(this);
-        WelcomeTitle.Text = AppInfo.Name;
+        SourceInitialized += (_, _) => AppStyle.DarkTitleBar(this);
         FgSwatch.Background = _fgBrush;
         BgSwatch.Background = _bgBrush;
         foreach (Tool t in new Tool[]
@@ -154,7 +153,7 @@ public partial class MainWindow : Window
     {
         doc ??= Doc;
         if (doc == null) return;
-        if (doc.Modified && !Dlg.Confirm(this, "Close", $"“{doc.Name}” has unsaved changes. Close it anyway?", "Close")) return;
+        if (doc.Modified && !Dlg.Confirm(this, "Close", $"“{doc.Name}” has unsaved changes. Close it anyway?", "Close without saving")) return;
         int i = Docs.IndexOf(doc);
         if (i < 0) return;
         if (Doc == doc) { CancelTool(); if (Transform != null) CancelTransform(); }
@@ -215,16 +214,16 @@ public partial class MainWindow : Window
         Button ActionIcon(string icon, string title, string command)
         {
             string tip = DisplayShortcut.TryGetValue(command, out var key) ? $"{title} ({FormatShortcut(key)})" : title;
-            var b = UiKit.IconButton(icon, tip, () => Run(command), 17);
+            var b = UiKit.IconButton(icon, tip, () => Run(command));
             System.Windows.Automation.AutomationProperties.SetName(b, title);
             return b;
         }
 
         FileActions.Children.Insert(0, ActionIcon("file", "New image", "newDocument"));
         FileActions.Children.Insert(1, ActionIcon("folder", "Open", "open"));
-        var export = UiKit.Button("Export…", () => Run("exportAs"), "BtnSmall");
+        var export = UiKit.Button("Export…", () => Run("exportAs"));
         export.Focusable = false;
-        export.Margin = new Thickness(8, 1, 4, 1);
+        export.Margin = new Thickness(8, 0, 12, 0);
         export.ToolTip = "Export an image (Ctrl+Shift+S)";
         FileActions.Children.Insert(2, export);
         HistoryActions.Children.Add(ActionIcon("undo", "Undo", "undo"));
@@ -251,15 +250,13 @@ public partial class MainWindow : Window
             },
             Root = null!,
         };
-        var close = UiKit.IconButton("close", "Close", () => { if (slot.Doc != null) CloseDoc(slot.Doc); }, 10);
-        close.Margin = new Thickness(8, 0, 0, 0);
-        close.Padding = new Thickness(4);
+        var close = UiKit.IconButton("close", "Close", () => { if (slot.Doc != null) CloseDoc(slot.Doc); }, 12);
+        close.Margin = new Thickness(6, 0, 0, 0);
+        close.Width = close.Height = 24;
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(Icons.Make("image", 15));
-        slot.Label.Margin = new Thickness(8, 0, 0, 0);
         row.Children.Add(slot.Label);
         row.Children.Add(close);
-        var tab = new Border { Child = row, Padding = new Thickness(12, 0, 6, 0), CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 4, 0) };
+        var tab = new Border { Child = row, Padding = new Thickness(12, 0, 4, 0), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 4, 0) };
         tab.MouseDown += (_, e) =>
         {
             if (slot.Doc is not { } d) return;
@@ -287,7 +284,7 @@ public partial class MainWindow : Window
         }
         var textBrush = UiKit.Brush("Text");
         var mutedBrush = UiKit.Brush("Muted");
-        var selected = UiKit.Brush("Bg3");
+        var selected = UiKit.Brush("Control");
 
         for (int i = 0; i < n; i++)
         {
@@ -301,7 +298,7 @@ public partial class MainWindow : Window
             if (active && slot.Root.Background != selected)
                 Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => slot.Root.BringIntoView());
             slot.Root.Background = active ? selected : Brushes.Transparent;
-            slot.Root.ToolTip = $"{d.Name} — {d.Width} × {d.Height}{(d.ProjectPath != null ? "\n" + d.ProjectPath : "")}";
+            slot.Root.ToolTip = $"{d.Name}\n{d.Width} × {d.Height}{(d.ProjectPath != null ? "\n" + d.ProjectPath : "")}";
         }
     }
 
@@ -311,17 +308,17 @@ public partial class MainWindow : Window
 
     private void BuildToolbar()
     {
-        void Group(string name, params string[] ids)
+        // Two columns: related tools sit side by side and every one fits at the smallest window height.
+        void Group(params string[] ids)
         {
-            var group = new StackPanel { Margin = new Thickness(6, 0, 6, 0) };
-            var tools = new StackPanel { Orientation = Orientation.Horizontal };
+            var tools = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, 0, 8) };
             foreach (var id in ids)
             {
                 var t = _tools[id];
                 var b = new ToggleButton
                 {
-                    Content = Icons.Make(t.Icon, 20), ToolTip = $"{t.Name} ({t.Hotkey})",
-                    Style = UiKit.Style("StudioTool"),
+                    Content = Icons.Make(t.Icon, 18), ToolTip = $"{t.Name} ({t.Hotkey})",
+                    Style = UiKit.Style("ToolButton"), Margin = new Thickness(0, 1, 0, 1),
                 };
                 ToolTipService.SetInitialShowDelay(b, 220);
                 System.Windows.Automation.AutomationProperties.SetName(b, t.Name);
@@ -329,23 +326,15 @@ public partial class MainWindow : Window
                 _toolButtons[id] = b;
                 tools.Children.Add(b);
             }
-            group.Children.Add(tools);
-            group.Children.Add(new TextBlock
-            {
-                Text = name, HorizontalAlignment = HorizontalAlignment.Center, FontSize = 11,
-                Foreground = UiKit.Brush("StudioMuted"), Margin = new Thickness(0, 1, 0, 1),
-            });
-            ToolBar.Children.Add(group);
-            ToolBar.Children.Add(new Border { Width = 1, Background = UiKit.Brush("Line"), Margin = new Thickness(0, 4, 0, 4) });
+            ToolBar.Children.Add(tools);
         }
 
-        Group("Arrange", "move", "crop");
-        Group("Select", "marquee", "ellipse", "lasso", "wand");
-        Group("Paint", "eyedropper", "brush", "eraser", "clone", "bucket", "gradient");
-        Group("Create", "text", "shape");
-        Group("View", "hand", "zoom");
+        Group("move", "crop");
+        Group("marquee", "ellipse", "lasso", "wand");
+        Group("eyedropper", "brush", "eraser", "clone", "bucket", "gradient");
+        Group("text", "shape");
+        Group("hand", "zoom");
 
-        // Keep every target reachable even with the dock open at the minimum window width.
         ViewportHost.SizeChanged += (_, e) =>
         {
             // Keep the same document point under the viewport centre when the chrome moves.
@@ -359,15 +348,12 @@ public partial class MainWindow : Window
                     d.View.Y += dy;
                 }
             }
-            if (!e.WidthChanged) return;
-            SizeOptionTracks();
-            double width = Math.Clamp(Math.Floor((e.NewSize.Width - 164) / _toolButtons.Count), 28, 40);
-            foreach (var button in _toolButtons.Values) button.Width = width;
+            if (e.WidthChanged) SizeOptionTracks();
         };
-        FgSwatch.MouseLeftButtonUp += (_, _) => EditColor(true);
-        BgSwatch.MouseLeftButtonUp += (_, _) => EditColor(false);
-        ColorButtons.Children.Add(UiKit.IconButton("swap", "Swap colours (X)", () => Run("swapColors"), 13));
-        ColorButtons.Children.Add(UiKit.IconButton("reset", "Reset to black / white (D)", () => Run("resetColors"), 13));
+        FgSwatch.Click += (_, _) => { EditColor(true); FocusView(); };
+        BgSwatch.Click += (_, _) => { EditColor(false); FocusView(); };
+        ColorButtons.Children.Add(UiKit.IconButton("swap", "Swap colours (X)", () => Run("swapColors")));
+        ColorButtons.Children.Add(UiKit.IconButton("reset", "Reset to black and white (D)", () => Run("resetColors")));
     }
 
     public void SetTool(string id)
@@ -418,7 +404,7 @@ public partial class MainWindow : Window
         if (d == null || l == null || Transform != null) return;
         if (!l.Visible) { Toast("The active layer is hidden."); return; }
         var s = TransformSession.Create(d);
-        if (s == null) { Toast("Nothing to transform — the layer or selection is empty."); return; }
+        if (s == null) { Toast("Nothing to transform. The layer or selection is empty."); return; }
         Transform = s;
         _prevToolId = Tool.Id;
         SetTool("transform");
@@ -460,31 +446,22 @@ public partial class MainWindow : Window
     private void SizeOptionTracks()
     {
         // Budget for three labelled ranges on paint tools. Longer tool forms can still scroll.
-        double track = Math.Clamp(Math.Floor((ViewportHost.ActualWidth - 528) / 3), 44, 96);
+        double track = Math.Clamp(Math.Floor((ContextBar.ActualWidth - 510) / 3), 44, 120);
         foreach (var child in OptionsBar.Children)
             if (child is RangeRow range) range.SetCompactWidth(track);
     }
 
     private void BuildOptions()
     {
-        ActiveTool.Children.Clear();
         OptionsBar.Children.Clear();
         OptionScroll.ScrollToLeftEnd();
         _infoBlocks.Clear();
         _sizeRow = null;
         var t = Tool;
-        var head = ActiveTool;
-        head.Children.Add(new Border
-        {
-            Child = Icons.Make(t.Icon, 19), Background = UiKit.Brush("EditorSelection"),
-            CornerRadius = new CornerRadius(6), Padding = new Thickness(6),
-        });
-        head.Children.Add(new TextBlock { Text = t.Name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        ActiveTool.Text = t.Name;
         if (t.Options.Length == 0)
         {
-            var hint = UiKit.Label(t.Hint);
-            hint.Foreground = UiKit.Brush("StudioMuted");
-            OptionsBar.Children.Add(hint);
+            OptionsBar.Children.Add(UiKit.Label(t.Hint));
         }
 
         foreach (var o in t.Options)
@@ -524,23 +501,19 @@ public partial class MainWindow : Window
                 }
                 case OptKind.Segmented:
                 {
-                    var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0), ToolTip = o.Title.Length > 0 ? o.Title : null };
+                    var sp = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = o.Title.Length > 0 ? o.Title : null };
                     foreach (var (value, label) in o.Choices)
                     {
-                        var b = new ToggleButton { Content = label, IsChecked = o.Str == value, Style = UiKit.Style("SegBtn") };
-                        b.Click += (_, _) =>
-                        {
-                            o.Str = value;
-                            foreach (ToggleButton x in sp.Children) x.IsChecked = x == b;
-                        };
+                        var b = new RadioButton { Content = label, IsChecked = o.Str == value, Style = UiKit.Style("Segment"), Focusable = false };
+                        b.Click += (_, _) => o.Str = value;
                         sp.Children.Add(b);
                     }
-                    node = sp;
+                    node = new Border { Child = sp, Style = UiKit.Style("SegmentGroup"), Margin = new Thickness(0, 0, 14, 0) };
                     break;
                 }
                 case OptKind.Button:
                 {
-                    var b = UiKit.Button(o.Label, () => { o.Action?.Invoke(this); FocusView(); }, o.Primary ? "BtnSmallPrimary" : "BtnSmall");
+                    var b = UiKit.Button(o.Label, () => { o.Action?.Invoke(this); FocusView(); }, o.Primary ? "Primary" : null);
                     b.Margin = new Thickness(0, 0, 8, 0);
                     b.Focusable = false;
                     node = b;
@@ -662,25 +635,15 @@ public partial class MainWindow : Window
 
     private void BuildWelcome()
     {
-        void AddAction(string icon, string label, string shortcut, string command)
+        void AddAction(string label, string shortcut, string command, string? style = null)
         {
-            var row = new DockPanel { Width = 286 };
-            var keys = UiKit.Label(shortcut);
-            keys.Foreground = UiKit.Brush("StudioMuted");
-            DockPanel.SetDock(keys, Dock.Right);
-            row.Children.Add(keys);
-            row.Children.Add(Icons.Make(icon, 20));
-            row.Children.Add(new TextBlock { Text = label, Margin = new Thickness(14, 0, 0, 0), FontSize = 15 });
-            var button = new Button
-            {
-                Content = row, Style = UiKit.Style("Btn"), Background = UiKit.Brush("Bg1"),
-                Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 8),
-            };
-            button.Click += (_, _) => Run(command);
+            var button = UiKit.Button(label, () => Run(command), style);
+            button.ToolTip = shortcut;
+            button.Margin = new Thickness(4, 0, 4, 0);
             WelcomeButtons.Children.Add(button);
         }
-        AddAction("folder", "Open image or project", "Ctrl+O", "open");
-        AddAction("file", "New image", "Ctrl+N", "newDocument");
+        AddAction("Open image or project", "Ctrl+O", "open", "Primary");
+        AddAction("New image", "Ctrl+N", "newDocument");
         SampleButton.Click += (_, _) => { AddDoc(MakeSampleDoc()); FocusView(); };
     }
 
@@ -749,7 +712,7 @@ public partial class MainWindow : Window
         if (unsaved > 0)
         {
             string what = unsaved == 1 ? $"“{Docs.First(d => d.Modified).Name}” has unsaved changes." : $"{unsaved} documents have unsaved changes.";
-            if (!Dlg.Confirm(this, $"Quit {AppInfo.Name}", what + " Quit anyway?", "Quit")) e.Cancel = true;
+            if (!Dlg.Confirm(this, $"Quit {AppInfo.Name}", what + " Quit anyway?", "Quit without saving")) e.Cancel = true;
         }
         base.OnClosing(e);
     }

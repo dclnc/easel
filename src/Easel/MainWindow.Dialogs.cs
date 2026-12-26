@@ -74,7 +74,7 @@ public partial class MainWindow
         FocusFirst(dlg, box);
         double? result = null;
         dlg.AddButton("Cancel", cancel: true);
-        dlg.AddButton("OK", () =>
+        dlg.AddButton(title, () =>
         {
             if (!ReadInt(dlg, box, label, (int)min, (int)max, out int v)) return false;
             result = v;
@@ -214,27 +214,25 @@ public partial class MainWindow
         var w = NumBox(d.Width);
         var h = NumBox(d.Height);
         int ax = 1, ay = 1;
-        var anchors = new UniformGrid { Rows = 3, Columns = 3, Width = 84, Height = 84, HorizontalAlignment = HorizontalAlignment.Left };
+        var anchors = new UniformGrid { Rows = 3, Columns = 3 };
+        string[] names = ["Top left", "Top", "Top right", "Left", "Centre", "Right", "Bottom left", "Bottom", "Bottom right"];
         for (int i = 0; i < 9; i++)
         {
             int x = i % 3, y = i / 3;
-            var b = new ToggleButton
+            var b = new RadioButton
             {
-                Style = UiKit.Style("SegBtn"), IsChecked = x == 1 && y == 1, Margin = new Thickness(1), Padding = new Thickness(0),
+                Style = UiKit.Style("Segment"), IsChecked = x == 1 && y == 1, ToolTip = names[i],
                 Content = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = UiKit.Brush("Text") },
             };
-            b.Click += (_, _) =>
-            {
-                ax = x;
-                ay = y;
-                foreach (ToggleButton t in anchors.Children) t.IsChecked = t == b;
-            };
+            System.Windows.Automation.AutomationProperties.SetName(b, names[i]);
+            b.Checked += (_, _) => (ax, ay) = (x, y);
             anchors.Children.Add(b);
         }
-        dlg.Text($"Current size: {d.Width} × {d.Height} px. Layers keep their pixels; the canvas grows or is cut around the anchor.", muted: true);
+        var anchorBox = new Border { Child = anchors, Style = UiKit.Style("SegmentGroup"), HorizontalAlignment = HorizontalAlignment.Left };
+        dlg.Text($"Current size: {d.Width} × {d.Height} px. The canvas grows or is cut around the anchor.", muted: true);
         dlg.Field("Width", w, UiKit.Label("px"));
         dlg.Field("Height", h, UiKit.Label("px"));
-        dlg.Field("Anchor", anchors);
+        dlg.Field("Anchor", anchorBox);
         FocusFirst(dlg, w);
         dlg.AddButton("Cancel", cancel: true);
         dlg.AddButton("Resize", () =>
@@ -319,12 +317,8 @@ public partial class MainWindow
         var size = new RangeRow("Size", 4, 600, 1, start.Size, "px");
         Rgb color = start.Color;
         var swatchBrush = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B));
-        var swatch = new Border
-        {
-            Width = 46, Height = 24, CornerRadius = new CornerRadius(3), BorderBrush = UiKit.Brush("BorderDark"),
-            BorderThickness = new Thickness(1), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left,
-            Background = swatchBrush,
-        };
+        var swatch = new Button { Style = UiKit.Style("Swatch"), Width = 52, Height = 32, HorizontalAlignment = HorizontalAlignment.Left, Background = swatchBrush };
+        System.Windows.Automation.AutomationProperties.SetName(swatch, "Text colour");
         var bold = UiKit.Check("Bold", start.Bold);
         var italic = UiKit.Check("Italic", start.Italic);
         italic.Margin = new Thickness(16, 0, 0, 0);
@@ -401,7 +395,7 @@ public partial class MainWindow
         italic.Checked += (_, _) => SchedulePreview();
         italic.Unchecked += (_, _) => SchedulePreview();
         align.SelectionChanged += (_, _) => SchedulePreview();
-        swatch.MouseLeftButtonUp += (_, _) =>
+        swatch.Click += (_, _) =>
         {
             Rgb before = color;
             var cd = new ColorDialog(dlg, "Text Colour", color);
@@ -434,10 +428,11 @@ public partial class MainWindow
         dlg.Field("Colour", swatch);
         dlg.Field("Style", style);
         dlg.Field("Align", align);
-        dlg.Text("Ctrl+Enter to finish.", muted: true);
         dlg.Loaded += (_, _) => { box.Focus(); box.CaretIndex = box.Text.Length; };
         dlg.AddButton("Cancel", cancel: true);
-        dlg.AddButton(isNew ? "Add" : "OK", primary: true).IsDefault = false;
+        var done = dlg.AddButton(isNew ? "Add text" : "Save text", primary: true);
+        done.IsDefault = false;
+        done.ToolTip = "Ctrl+Enter";
         // Skip empty-string render on opening "Add Text".
         if (start.Text.Length > 0 && isNew) RenderPreviewNow();
 
@@ -501,26 +496,24 @@ public partial class MainWindow
 
     private void ShowShortcutsDialog()
     {
-        var dlg = new Dlg(this, "Keyboard Shortcuts", 560);
+        var dlg = new Dlg(this, "Keyboard Shortcuts", 640);
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var cols = new[] { new StackPanel { Margin = new Thickness(0, 0, 14, 0) }, new StackPanel { Margin = new Thickness(14, 0, 0, 0) } };
+        var cols = new[] { new StackPanel { Margin = new Thickness(0, 0, 20, 0) }, new StackPanel { Margin = new Thickness(20, 0, 0, 0) } };
         Grid.SetColumn(cols[1], 1);
         grid.Children.Add(cols[0]);
         grid.Children.Add(cols[1]);
 
         void Head(StackPanel col, string text) => col.Children.Add(new TextBlock
         {
-            Text = text.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = UiKit.Brush("Muted"), Margin = new Thickness(0, 10, 0, 5),
+            Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, col.Children.Count == 0 ? 0 : 24, 0, 6),
         });
         void Row(StackPanel col, string label, string keys)
         {
-            var dp = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-            var k = new Border
-            {
-                Child = new TextBlock { Text = keys, FontSize = 11.5 }, Background = UiKit.Brush("Bg3"), CornerRadius = new CornerRadius(3), Padding = new Thickness(6, 1, 6, 2),
-            };
+            var dp = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+            var k = UiKit.Label(keys);
+            k.Margin = new Thickness(12, 0, 0, 0);
             DockPanel.SetDock(k, Dock.Right);
             dp.Children.Add(k);
             dp.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
@@ -564,12 +557,11 @@ public partial class MainWindow
         var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 10) };
         head.Children.Add(new Image { Source = AboutLogo, Width = 52, Height = 52 });
         var titles = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        titles.Children.Add(new TextBlock { Text = AppInfo.Name, FontSize = 22, FontWeight = FontWeights.SemiBold });
+        titles.Children.Add(new TextBlock { Text = AppInfo.Name, Style = UiKit.Style("Title") });
         titles.Children.Add(new TextBlock { Text = $"Version {AppInfo.Version}", Foreground = UiKit.Brush("Muted") });
         head.Children.Add(titles);
         dlg.Add(head);
-        dlg.Text("A fast, private image editor for Windows: layers, selections, brushes, adjustments and filters.");
-        dlg.Text("No ads, no accounts, no tracking. Your images never leave your computer.", muted: true);
+        dlg.Text("Your images never leave your computer.", muted: true);
         dlg.AddButton("Close", primary: true);
         dlg.Run();
     }
@@ -635,7 +627,7 @@ public partial class MainWindow
     {
         var d = Doc!;
         var dlg = new Dlg(this, "Export As", 400);
-        var format = UiKit.Select([("png", "PNG — lossless, keeps transparency"), ("jpg", "JPEG — small, no transparency"), ("webp", "WebP — small, keeps transparency")], _exportFormat);
+        var format = UiKit.Select([("png", "PNG (full quality, keeps transparency)"), ("jpg", "JPEG (small file, no transparency)"), ("webp", "WebP (small file, keeps transparency)")], _exportFormat);
         var quality = new RangeRow("Quality", 1, 100, 1, _exportQuality);
         void Sync() => quality.Visibility = UiKit.Value(format) == "png" ? Visibility.Collapsed : Visibility.Visible;
         format.SelectionChanged += (_, _) => Sync();

@@ -308,6 +308,7 @@ public partial class MainWindow
         MenuBar.Items.Add(Sub("_View", null,
             Mi("zoomIn", "Zoom In"), Mi("zoomOut", "Zoom Out"), Mi("fitScreen", "Fit the Area"), Mi("actualPixels", "Pixel to Pixel (100%)")));
         MenuBar.Items.Add(Sub("_Help", null, Mi("shortcuts", "Keyboard Shortcuts"), Mi("about", $"About {AppInfo.Name}")));
+        foreach (MenuItem top in MenuBar.Items) top.Style = UiKit.Style("MenuTopItem");
     }
 
     /* ---------- layer and document commands ---------- */

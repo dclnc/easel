@@ -116,6 +116,14 @@ public partial class MainWindow
         return sum / (4.0 * a.Width * a.Height);
     }
 
+    private static bool ShowsText(DependencyObject root, string text)
+    {
+        if (root is TextBlock t && t.Text == text) return true;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (ShowsText(VisualTreeHelper.GetChild(root, i), text)) return true;
+        return false;
+    }
+
     /// <summary>Run <paramref name="open"/> (which shows a modal dialog) and operate the dialog from inside its message loop.</summary>
     private void WithDialog(Check c, string shot, Action open, Action<Dlg>? act = null, bool accept = true)
     {
@@ -178,6 +186,7 @@ public partial class MainWindow
         c.Ok(d.View.Zoom > 0.05 && d.View.Zoom <= 1, $"fitted zoom is sensible ({d.View.Zoom:0.###})");
         c.Ok(!d.Modified, "a fresh document is not marked modified");
         Capture(c, this, "sample");
+        c.Ok(ShowsText(_blendBox, "Normal"), "drop-downs show the name of the chosen item");
 
         int panelViewWidth = View.PixelWidth;
         int panelViewHeight = View.PixelHeight;
@@ -190,7 +199,7 @@ public partial class MainWindow
         CanvasOnly.IsChecked = true;
         await Idle();
         c.Ok(!ToolTray.IsVisible && !ContextBar.IsVisible && View.PixelHeight > panelViewHeight,
-            "canvas-only mode frees both tool rows");
+            "canvas-only mode hides the tools and their options");
         CanvasOnly.IsChecked = false;
         await Idle();
         c.Ok(ToolTray.IsVisible && ContextBar.IsVisible && !LayersList.IsVisible,
@@ -501,6 +510,7 @@ public partial class MainWindow
                 enc.Frames.Add(BitmapFrame.Create(rtb));
                 using (var fs = File.Create(Path.Combine(c.Dir, $"{++c.Shot:00}-menu-{name}.png"))) enc.Save(fs);
                 c.Ok(top.Items.OfType<MenuItem>().Any(), $"{name} menu opens with {top.Items.OfType<MenuItem>().Count()} items");
+                c.Ok(top.Items.OfType<MenuItem>().All(m => m.ActualHeight == 30), $"{name} menu items use the app style");
             }
             else c.Ok(false, $"{name} menu did not open");
             top.IsSubmenuOpen = false;
@@ -544,7 +554,7 @@ public partial class MainWindow
         await Idle();
         c.Ok(_toolButtons.Values.All(b => b.IsVisible && b.ActualWidth >= 28 &&
             b.TranslatePoint(new Point(b.ActualWidth, 0), ToolTray).X <= ToolTray.ActualWidth) &&
-            ToolTray.ActualWidth <= ViewportHost.ActualWidth, "all tool buttons fit the minimum window");
+            ToolTray.DesiredSize.Height <= ViewportHost.ActualHeight, "all tools and colours fit the minimum window");
         c.Ok(OptionScroll.ScrollableWidth == 0, "brush controls fit without scrolling at minimum width");
         Capture(c, this, "compact");
         (Width, Height) = normalSize;

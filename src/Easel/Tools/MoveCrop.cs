@@ -30,7 +30,7 @@ public sealed class MoveTool : Tool
     public override string Name => "Move";
     public override string Hotkey => "V";
     public override Cursor Cursor => Cursors.SizeAll;
-    public override string Hint => "Drag to move the layer — or the selected pixels if there is a selection. Arrow keys nudge. Ctrl+drag auto-selects.";
+    public override string Hint => "Drag to move the layer, or the selected pixels if there is a selection. Arrow keys nudge. Ctrl+drag auto-selects.";
 
     private static void BlendSurfaceParallel(Surface target, int lx, int ly, Surface src, int sx, int sy)
     {
