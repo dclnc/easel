@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -124,6 +126,22 @@ public partial class MainWindow
         return false;
     }
 
+    /// <summary>Single-line text that has less room than it needs, so it stops mid-word. Text shortened with "..." is deliberate.</summary>
+    private static IEnumerable<string> CutOffText(DependencyObject root)
+    {
+        if (root is UIElement { IsVisible: false }) yield break;
+        if (root is TextBlock { TextWrapping: TextWrapping.NoWrap, TextTrimming: TextTrimming.None } t && t.Text.Length > 0)
+        {
+            var full = new FormattedText(t.Text, CultureInfo.InvariantCulture, t.FlowDirection,
+                new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, t.Foreground,
+                null, TextOptions.GetTextFormattingMode(t), VisualTreeHelper.GetDpi(t).PixelsPerDip);
+            double room = LayoutInformation.GetLayoutClip(t)?.Bounds.Width ?? t.ActualWidth;
+            if (full.WidthIncludingTrailingWhitespace > room + 1) yield return t.Text;
+        }
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            foreach (string s in CutOffText(VisualTreeHelper.GetChild(root, i))) yield return s;
+    }
+
     /// <summary>Run <paramref name="open"/> (which shows a modal dialog) and operate the dialog from inside its message loop.</summary>
     private void WithDialog(Check c, string shot, Action open, Action<Dlg>? act = null, bool accept = true)
     {
@@ -147,6 +165,8 @@ public partial class MainWindow
             {
                 Capture(c, dlg, shot + "-dialog");
                 Capture(c, this, shot + "-window");
+                string cut = string.Join(", ", CutOffText(dlg).Select(s => $"\"{s}\""));
+                c.Ok(cut.Length == 0, $"{shot}: no text is cut off{(cut.Length > 0 ? " (" + cut + ")" : "")}");
                 if (accept) dlg.Accept(); else dlg.Close();
                 if (dlg.IsVisible) c.Ok(false, $"{shot}: dialog did not close");
             }
@@ -448,6 +468,9 @@ public partial class MainWindow
         Run("undo");
         WithDialog(c, "shortcuts", () => Run("shortcuts"));
         WithDialog(c, "about", () => Run("about"));
+        // JPEG shows the quality slider. Cancel, so no file is written.
+        WithDialog(c, "export", ShowExportDialog, dlg =>
+            dlg.Body.Children.OfType<Grid>().SelectMany(g => g.Children.OfType<ComboBox>()).First().SelectedIndex = 1, accept: false);
         SetTool("text");
         int layersBefore = d.Layers.Count;
         WithDialog(c, "text", () => ShowTextDialog(null, DocPt(700, 300)), dlg =>

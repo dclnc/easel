@@ -595,8 +595,7 @@ public partial class MainWindow
             if (p.IsCheck)
             {
                 var c = UiKit.Check(p.Label, p.Value != 0, on => { values[p.Id] = on ? 1 : 0; Schedule(); });
-                c.Margin = new Thickness(96, 6, 0, 6);
-                dlg.Add(c);
+                dlg.Field("", c).Margin = new Thickness(0, 6, 0, 6);
             }
             else
             {
@@ -612,8 +611,7 @@ public partial class MainWindow
             if (on) Schedule();
             else { st.CancelPending(); Show(); }
         });
-        previewBox.Margin = new Thickness(96, 6, 0, 6);
-        dlg.Add(previewBox);
+        dlg.Field("", previewBox).Margin = new Thickness(0, 6, 0, 6);
         dlg.AddButton("Cancel", cancel: true);
         dlg.AddButton("Apply", primary: true);
 
