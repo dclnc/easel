@@ -551,7 +551,8 @@ public partial class MainWindow
                 enc.Frames.Add(BitmapFrame.Create(rtb));
                 using (var fs = File.Create(Path.Combine(c.Dir, $"{++c.Shot:00}-menu-{name}.png"))) enc.Save(fs);
                 c.Ok(top.Items.OfType<MenuItem>().Any(), $"{name} menu opens with {top.Items.OfType<MenuItem>().Count()} items");
-                c.Ok(top.Items.OfType<MenuItem>().All(m => m.ActualHeight == 30), $"{name} menu items use the app style");
+                // Windows rounds each row to whole pixels, so at 125% a row is 30.4 high, not 30.
+                c.Ok(top.Items.OfType<MenuItem>().All(m => Math.Abs(m.ActualHeight - 30) < 1 / Ui), $"{name} menu items use the app style");
             }
             else c.Ok(false, $"{name} menu did not open");
             top.IsSubmenuOpen = false;
