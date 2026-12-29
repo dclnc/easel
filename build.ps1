@@ -12,10 +12,10 @@
 
 .EXAMPLE
     .\build.ps1
-    .\build.ps1 -Version 2.1.0 -SkipTests
+    .\build.ps1 -Version 2.1.1 -SkipTests
 #>
 param(
-    [string]$Version = '2.1.0',
+    [string]$Version = '2.1.1',
     [switch]$SkipTests
 )
 

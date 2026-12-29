@@ -8,12 +8,12 @@ Easel saves your work as layered project files (`.ppee`) that keep every layer, 
 
 ## Install
 
-Run **`Easel-Setup-2.1.0.exe`** (build it with `.\build.ps1`; it lands in `dist\`).
+Run **`Easel-Setup-2.1.1.exe`** (build it with `.\build.ps1`; it lands in `dist\`).
 
 - Installs for your account only, into `%LOCALAPPDATA%\Programs\Easel`. No administrator rights are needed.
 - Adds a Start menu entry, opens `.ppee` projects with Easel, and puts Easel in **Open with** for images. It does not change your default image viewer.
 - Uninstall from **Settings › Apps › Installed apps**, or run `Uninstall.exe` in the install folder. This removes the app, its shortcuts and its file associations. Your images and projects are not touched.
-- `Easel-Setup-2.1.0.exe /quiet` installs without showing a window; `Uninstall.exe /quiet` removes it the same way.
+- `Easel-Setup-2.1.1.exe /quiet` installs without showing a window; `Uninstall.exe /quiet` removes it the same way.
 
 The installer is not code-signed, so Windows SmartScreen may ask for confirmation the first time (**More info › Run anyway**).
 
@@ -76,7 +76,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) (`winget insta
 .\build.ps1
 ```
 
-This runs the engine tests, publishes the app to `dist\app` (self-contained, x64, ReadyToRun) and builds `dist\Easel-Setup-2.1.0.exe`. During development:
+This runs the engine tests, publishes the app to `dist\app` (self-contained, x64, ReadyToRun) and builds `dist\Easel-Setup-2.1.1.exe`. During development:
 
 ```powershell
 dotnet run --project src\Easel -c Release
