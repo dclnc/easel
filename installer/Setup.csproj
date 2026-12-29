@@ -17,7 +17,7 @@
     <RootNamespace>EaselSetup</RootNamespace>
     <AssemblyName Condition="'$(PayloadZip)' == ''">Uninstall</AssemblyName>
     <AssemblyName Condition="'$(PayloadZip)' != ''">Easel-Setup</AssemblyName>
-    <Version Condition="'$(Version)' == ''">2.1.0</Version>
+    <Version Condition="'$(Version)' == ''">2.1.1</Version>
     <Product>Easel</Product>
     <AssemblyTitle Condition="'$(PayloadZip)' == ''">Easel Uninstaller</AssemblyTitle>
     <AssemblyTitle Condition="'$(PayloadZip)' != ''">Easel Setup</AssemblyTitle>
