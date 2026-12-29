@@ -111,7 +111,7 @@ src/Easel/
   MainWindow.*.cs   the editor: documents, view and input, commands, panels, dialogs
 installer/          Setup.cs: the installer and uninstaller (one small program), AppForms.cs: its look
 tests/Easel.SelfTest  headless engine tests and benchmarks
-tools/make-icon.ps1 renders the app icon
+src/Easel/Assets/   the app icon, made in the Icon Design project
 ```
 
 **Undo.** History entries are full snapshots of the document. They stay cheap because they share layer surfaces: a surface is never modified once it is in history. Each edit first swaps in a fresh copy (`Layer.Mutable()` / `CoverRect()` / `PrepareForPaint()`), so unchanged layers cost nothing to keep. History is capped at 50 steps and a quarter of the machine's memory.
